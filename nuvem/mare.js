@@ -34,6 +34,7 @@ export class Mare {
     const l=this.l, dest=d.destino, a=l.um('SELECT * FROM avisos WHERE destino=? AND pessoa=?',dest,id);
     if (acao==='ler') return a ? {picos:JSON.parse(a.picos),nota:a.nota} : {};
     if (acao==='tirar') {
+      if (a) l.sql.exec('DELETE FROM testes_push WHERE destino=?',dest);
       l.sql.exec('DELETE FROM avisos WHERE destino=? AND pessoa=?',dest,id);
       return {ok:true};
     }
@@ -41,9 +42,10 @@ export class Mare {
       if (!a) throw new Recusa('Ative os avisos primeiro.');
       if (Date.now()-a.teste<60000) throw new Recusa('Espere um minuto pra testar de novo.',429);
       l.sql.exec('UPDATE avisos SET teste=? WHERE destino=?',Date.now(),dest);
-      const status=await envia(await this.chaves(),JSON.parse(a.inscricao),{teste:true,titulo:'Avisos ligados 🌊',texto:'Tudo certo por aqui. Até a próxima série!',id:JSON.parse(a.picos)[0]});
-      if (status===410 || status===404) l.sql.exec('DELETE FROM avisos WHERE destino=? AND pessoa=?',dest,id);
-      if (status<200 || status>=300) throw new Recusa('O navegador recusou o aviso. Desligue e ative de novo.',502);
+      const quando=Date.now()+30000;
+      l.sql.exec('INSERT OR REPLACE INTO testes_push VALUES(?,?)',dest,quando);
+      const alarme=await this.storage.getAlarm();
+      if (!alarme || alarme>quando) await this.storage.setAlarm(quando);
       return {ok:true};
     }
     if (!a && l.um('SELECT COUNT(*) AS n FROM avisos WHERE pessoa=?',id).n>=5) throw new Recusa('Já tem cinco aparelhos com avisos.');
@@ -69,8 +71,18 @@ export class Mare {
   async dispara() {
     const l=this.l, chaves=await this.chaves();
     const itens=l.todos('SELECT * FROM avisos WHERE fila IS NOT NULL AND tentativas<3 ORDER BY tentativas LIMIT 5');
+    const testes=l.todos('SELECT * FROM testes_push JOIN avisos USING(destino) WHERE quando<=? LIMIT 5',Date.now());
+    for (const a of testes) {
+      const status=await envia(chaves,JSON.parse(a.inscricao),{teste:true,titulo:'Avisos ligados 🌊',texto:'Tudo certo por aqui. Até a próxima série!',id:JSON.parse(a.picos)[0]}).catch(()=>0);
+      l.sql.exec('DELETE FROM testes_push WHERE destino=? AND quando=?',a.destino,a.quando);
+      if (status===410 || status===404) l.sql.exec('DELETE FROM avisos WHERE destino=?',a.destino);
+      if (status<200 || status>=300) console.warn('Falha no teste push',status);
+    }
+    l.sql.exec('DELETE FROM testes_push WHERE destino NOT IN (SELECT destino FROM avisos)');
+    const proximo=l.um('SELECT MIN(quando) AS hora FROM testes_push').hora;
+    if (proximo) await this.storage.setAlarm(proximo);
     if (!itens.length) return;
-    await this.storage.setAlarm(Date.now()+60000);
+    await this.storage.setAlarm(Math.min(proximo || Infinity,Date.now()+60000));
     await Promise.all(itens.map(async a=>{
       const msg=JSON.parse(a.fila);
       if (Date.now()>=Date.parse(msg.data+'T03:00:00Z')) {

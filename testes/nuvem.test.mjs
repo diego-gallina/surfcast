@@ -155,3 +155,34 @@ test('sessão privada aparece só no diário, sem valeu ou acesso de outra conta
   assert.equal((await s.pede('GET','avisos')).codigo,401);
   assert.equal((await s.pede('POST','avisos',{biscoito,corpo:{acao:'salvar',destino:'lixo'}})).codigo,400);
 });
+
+for (const k of ['facebook','x']) test('Login '+k+' confere estado, prazo, retorno e conta isolada',async()=>{
+  const redes={[k]:{id:'cliente',segredo:'secreto'}}, url=CASA+'/api/login/'+k;
+  let conta, chamadas=0;
+  const livro={entra(p){conta=p;}};
+  const buscaSocial=async(u,op)=>{
+    chamadas++;
+    if (chamadas===1) {
+      assert.equal(op.body.get('redirect_uri'),url);
+      assert.equal(op.body.get('code'),'correto');
+      if(k==='x') assert.ok(op.body.get('code_verifier'));
+      return Response.json({access_token:'apenas-teste'});
+    }
+    assert.equal(op.headers.Authorization,'Bearer apenas-teste');
+    const perfil={id:'123',name:'Ana Maria'};
+    return Response.json(k==='x'?{data:perfil}:perfil);
+  };
+  const abre=(qs='',cookie='',agora=AGORA,env=redes)=>atende(new Request(url+qs,{method:qs?'GET':'POST',headers:{Origin:CASA,Cookie:cookie}}),{redes:env,livro,buscaSocial,agora});
+  assert.equal((await abre('','',AGORA,{})).status,404);
+  const inicio=await abre(), cookie=inicio.headers.get('set-cookie').split(';')[0];
+  const destino=new URL((await inicio.json()).url);
+  assert.equal(destino.searchParams.get('redirect_uri'),url);
+  if(k==='x') assert.equal(destino.searchParams.get('code_challenge_method'),'S256');
+  const certo='?code=correto&state='+destino.searchParams.get('state');
+  for (const ruim of [await abre(certo),await abre(certo+'erro',cookie),await abre(certo,cookie,AGORA+600001)]) assert.equal(ruim.headers.get('Location'),'/?entrada=erro');
+  assert.equal(chamadas,0);
+  const fim=await abre(certo,cookie);
+  assert.equal(fim.headers.get('Location'),'/');
+  assert.match(fim.headers.get('Set-Cookie'),/__Host-cair=/);
+  assert.deepEqual(conta,{sub:k+':123',nome:'Ana',favoritas:[],dono:false});
+});

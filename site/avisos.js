@@ -39,14 +39,18 @@ export async function avisos({api,praias,uf,praia,favoritas,abre,caixa}) {
       status.textContent='Pra receber, libere as notificações deste site.'; return;
     }
     const sw=await navigator.serviceWorker.ready;
-    sub ||= await sw.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(chave.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))});
+    try { sub ||= await sw.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(chave.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))}); }
+    catch(e) {
+      status.textContent='O navegador não conectou ao serviço push ('+e.name+'). No Brave, confira se o serviço de mensagens do Google tá ligado ou tente o Edge.';
+      return;
+    }
     await pede('salvar',{inscricao:sub.toJSON(),picos:[...escolhidas],nota:+faixa.value});
     status.textContent='Tudo certo neste aparelho. Dá pra testar agora.';
     ligado(true);
   }),'Ativar avisos');
   const testar=botao({class:'simples'},executa(async()=>{
-    await pede('teste'); status.textContent='Teste enviado. Confira as notificações do aparelho.';
-  }),'Testar');
+    await pede('teste'); status.textContent='Teste agendado. Pode fechar a aba. O aviso sai em 30 segundos.';
+  }),'Testar em 30 s');
   const tirar=botao({class:'simples'},executa(async()=>{
     await pede('tirar'); await sub.unsubscribe(); sub=null;
     ligado(false); status.textContent='Avisos desligados neste aparelho.';

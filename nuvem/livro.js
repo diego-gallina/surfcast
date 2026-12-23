@@ -11,6 +11,7 @@ export class Livro {
   constructor(sql) {
     this.sql = sql;
     for (const c of [
+      'CREATE TABLE IF NOT EXISTS testes_push (destino TEXT PRIMARY KEY, quando INTEGER)',
       'CREATE TABLE IF NOT EXISTS privados (relato INTEGER PRIMARY KEY)',
       'CREATE TABLE IF NOT EXISTS vespera (data TEXT, praia TEXT, hora INTEGER, hb REAL, PRIMARY KEY(data,praia,hora))',
       'CREATE TABLE IF NOT EXISTS avisos (destino TEXT PRIMARY KEY, pessoa TEXT, inscricao TEXT, picos TEXT, nota REAL, teste INTEGER DEFAULT 0, enviado TEXT, fila TEXT, tentativas INTEGER DEFAULT 0)',
@@ -49,6 +50,7 @@ export class Livro {
   foto(chave) { return this.um('SELECT foto FROM avatares WHERE chave = ?', chave)?.foto || null; }
   guarda(id, favoritas) { this.sql.exec('UPDATE pessoas SET favoritas = ? WHERE id = ?', JSON.stringify(favoritas), id); }
   apagaPessoa(id) {
+    this.sql.exec('DELETE FROM testes_push WHERE destino IN (SELECT destino FROM avisos WHERE pessoa=?)',id);
     for (const r of this.todos('SELECT id FROM relatos WHERE pessoa = ?', id)) this.limpa(r.id);
     for (const t of ['valeus', 'denuncias', 'entradas', 'avatares', 'avisos']) this.sql.exec(`DELETE FROM ${t} WHERE pessoa = ?`, id);
     this.sql.exec('DELETE FROM pessoas WHERE id = ?', id);
