@@ -33,6 +33,12 @@ export async function avisos({api,praias,uf,praia,favoritas,abre,caixa}) {
     catch(e) { status.textContent=e.dito?e.message:Notification.permission==='denied'?'Libere as notificações nas permissões deste site.':'Não deu pra ligar. Confira a conexão e a permissão do navegador.'; }
     finally { painel.inert=false; }
   };
+  const local=botao({class:'simples'},executa(async()=>{
+    const sw=await navigator.serviceWorker.ready;
+    await sw.showNotification('Dá Pra Cair · teste local',{body:'Se apareceu, a tela tá recebendo. Ainda falta ligar os avisos do mar.',icon:'/icone.svg',tag:'teste-local',data:location.origin+'/',requireInteraction:true});
+    status.textContent='Teste local enviado à tela. Os avisos com a aba fechada continuam desligados.';
+  }),'Testar só a tela');
+  local.hidden=true;
   const salvar=botao({class:'botao'},executa(async()=>{
     if (!escolhidas.size) { status.textContent='Marque pelo menos um pico.'; return; }
     if (Notification.permission!=='granted' && await Notification.requestPermission()!=='granted') {
@@ -41,12 +47,14 @@ export async function avisos({api,praias,uf,praia,favoritas,abre,caixa}) {
     const sw=await navigator.serviceWorker.ready;
     try { sub ||= await sw.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(chave.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))}); }
     catch(e) {
+      local.hidden=Notification.permission!=='granted';
       status.textContent=Notification.permission==='denied'?'Libere as notificações nas permissões deste site.':
-        e.name==='AbortError'?'O serviço de avisos não conectou. Usa Brave? Nas configurações, busque “push”, ligue as mensagens push do Google e reinicie o Brave. Depois, tente de novo.':'Não deu pra conectar aos avisos. Confira a conexão e tente de novo.';
+        e.name==='AbortError'?(/SERVICE_NOT_AVAILABLE|network error/i.test(e.message)?'Serviço de avisos fora do ar. ': /registration failed/i.test(e.message)?'O navegador recusou o registro. ':'Não deu pra ligar os avisos. ')+'Usa Brave? Nas configurações, busque “push”, ligue as mensagens push do Google e reinicie o Brave. Depois, tente de novo.':'Não deu pra conectar aos avisos. Confira a conexão e tente de novo.';
       return;
     }
     await pede('salvar',{inscricao:sub.toJSON(),picos:[...escolhidas],nota:+faixa.value});
     status.textContent='Tudo certo neste aparelho. Dá pra testar agora.';
+    local.hidden=true;
     ligado(true);
   }),'Ativar avisos');
   const testar=botao({class:'simples'},executa(async()=>{
@@ -73,6 +81,6 @@ export async function avisos({api,praias,uf,praia,favoritas,abre,caixa}) {
   const painel=el('div',{class:'painel-avisos'},
     el('p',{},'Às 18h, um aviso com o melhor pico de amanhã entre os que você marcar.'),resumo,lista,
     nota,faixa,el('div',{class:'op-aviso'},...[0,6,7.5,9].map(v=>botao({class:'simples'},()=>{faixa.value=v;pinta()},v===0?'Todo dia':v===6?'6 · Sugestão':n1(v)))),
-    el('div',{class:'op-aviso'},salvar,testar,tirar));
+    el('div',{class:'op-aviso'},salvar,local,testar,tirar));
   abre('Avisos do mar',painel,status);
 }
