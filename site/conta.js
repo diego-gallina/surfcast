@@ -220,9 +220,9 @@ export function ligaConta({ praias, uf, agora, previsto, repo, aoMudar }) {
   (async () => { try { const d = await api('GET', 'eu'); servidor = true; recebe(d);
     if (new URLSearchParams(location.search).get('entrada')==='erro') {
       const motivo=new URLSearchParams(location.search).get('motivo');
-      const motivoOk=/^(facebook|x)-(perfil|acesso)-[0-9]{3}$/.test(motivo);
+      const motivoOk=/^(facebook|x)-(perfil|acesso|cookie|estado|prazo|cancelado|sessao)-[0-9]{3}$/.test(motivo);
       history.replaceState(null,'',location.pathname+location.hash);
-      abre('Não deu pra entrar',el('p',{},motivoOk?'O provedor recusou o login ('+motivo+'). Tente o Google.':'O login foi cancelado ou venceu.'),botao({class:'simples'},()=>entra(),'Tentar de novo'));
+      abre('Não deu pra entrar',el('p',{},motivoOk?'Não deu pra completar o login ('+motivo+'). Tente o Google.':'O login foi cancelado ou venceu.'),botao({class:'simples'},()=>entra(),'Tentar de novo'));
     } } catch { servidor = false; } atualiza(); })();
   return { favoritas, favorita, praia: id => { praia = id; mostra(); } };
 }

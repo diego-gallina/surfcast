@@ -29,8 +29,12 @@ export async function social(pedido,k,{env,agora,busca=fetch,entrar}) {
   const dados=(pedido.headers.get('Cookie')||'').split(/;\s*/).find(v=>v.startsWith('__Host-mar-'+k+'='))?.split('=')[1];
   const [estado,verificador,t]=(dados||'').split('.');
   const code=url.searchParams.get('code');
-  if (!code || !estado || !verificador || estado!==url.searchParams.get('state') || !(agora>=+t && agora-Number(t)<600000))
+  const falha=(!code?'cancelado':!estado||!verificador?'cookie':estado!==url.searchParams.get('state')?'estado':!(agora>=+t && agora-Number(t)<600000)?'prazo':'');
+  if (falha) {
+    h.set('Location','/?entrada=erro&motivo='+k+'-'+falha+'-000');
     return new Response(null,{status:303,headers:h});
+  }
+  let etapa='acesso';
   try {
     const body=new URLSearchParams({code,redirect_uri:volta(k),grant_type:'authorization_code'});
     const headers={'Content-Type':'application/x-www-form-urlencoded'};
@@ -41,9 +45,9 @@ export async function social(pedido,k,{env,agora,busca=fetch,entrar}) {
       body.set('client_id',id); body.set('client_secret',segredo);
     }
     const chama=async (u,op)=>{
-      const r=await busca(u,{...op,redirect:'error',signal:AbortSignal.timeout(8000)});
+      etapa=u===cfg.perfil?'perfil':'acesso';
+      const r=await busca(u,{...op,redirect:'manual',signal:AbortSignal.timeout(8000)});
       if (!r.ok) {
-        const etapa=u===cfg.perfil?'perfil':'acesso';
         h.set('Location','/?entrada=erro&motivo='+k+'-'+etapa+'-'+r.status);
         throw Error();
       }
@@ -54,9 +58,12 @@ export async function social(pedido,k,{env,agora,busca=fetch,entrar}) {
     const pessoa=await chama(cfg.perfil,{headers:{Authorization:'Bearer '+access_token}});
     const p=k==='x'?pessoa.data:pessoa;
     if (!/^\d{1,32}$/.test(p?.id) || typeof p.id!=='string') throw Error();
+    etapa='sessao';
     const sessao=await entrar(k+':'+p.id,String(p.name||'Surfista').trim().split(/\s/)[0]);
     h.append('Set-Cookie',sessao);
     h.set('Location','/');
-  } catch { /* Não grave o código, token ou resposta do provedor nos logs. */ }
+  } catch {
+    if (h.get('Location')==='/?entrada=erro') h.set('Location','/?entrada=erro&motivo='+k+'-'+etapa+'-000');
+  }
   return new Response(null,{status:303,headers:h});
 }

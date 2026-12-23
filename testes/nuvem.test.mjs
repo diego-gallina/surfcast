@@ -179,7 +179,7 @@ for (const k of ['facebook','x']) test('Login '+k+' confere estado, prazo, retor
   assert.equal(destino.searchParams.get('redirect_uri'),url);
   if(k==='x') assert.equal(destino.searchParams.get('code_challenge_method'),'S256');
   const certo='?code=correto&state='+destino.searchParams.get('state');
-  for (const ruim of [await abre(certo),await abre(certo+'erro',cookie),await abre(certo,cookie,AGORA+600001)]) assert.equal(ruim.headers.get('Location'),'/?entrada=erro');
+  for (const ruim of [await abre(certo),await abre(certo+'erro',cookie),await abre(certo,cookie,AGORA+600001)]) assert.match(ruim.headers.get('Location'),/entrada=erro&motivo=(facebook|x)-(cookie|estado|prazo)-000$/);
   const pago=await atende(new Request(url+certo,{headers:{Cookie:cookie}}),{redes,livro,agora:AGORA,
     buscaSocial:async u=>u.includes('/token')||u.includes('access_token')?Response.json({access_token:'teste'}):new Response(null,{status:402})});
   assert.equal(pago.headers.get('Location'),'/?entrada=erro&motivo='+k+'-perfil-402');
