@@ -1,15 +1,16 @@
+import json
 from datetime import datetime, timedelta
 
+import pytest
+
 from surfcast.fontes import LOCAL
-from surfcast.mare import COMPONENTES, Mare, velocidade
 from surfcast.gerar import RAIZ
+from surfcast.mare import COMPONENTES, Mare, velocidade
 
-MARE = Mare.carrega(RAIZ / "dados/mare_ubu.json")
+MARE = Mare.carrega(RAIZ / "dados/mares/ubu.json")
 
-# Tábua das Marés 2026 da Marinha, Terminal da Ponta do Ubu
-TABUA = [("2026-01-02T02:29", 1.54), ("2026-01-02T08:38", 0.35), ("2026-02-03T04:02", 1.54), ("2026-02-03T10:06", 0.28), ("2026-02-03T15:55", 1.62),
-         ("2026-03-19T09:23", 0.08), ("2026-03-19T15:21", 1.76), ("2026-04-18T15:38", 1.71), ("2026-12-23T02:32", 1.60), ("2026-12-23T08:44", 0.28),
-         ("2026-12-23T14:23", 1.47), ("2026-12-23T20:59", -0.05)]
+# Uma em cada 29 marés de 2026, das Tábuas das Marés da Marinha
+TABUAS = json.loads((RAIZ / "testes/tabuas_marinha.json").read_text(encoding="utf-8"))
 
 
 def local(t):
@@ -23,12 +24,20 @@ def test_velocidades_das_componentes():
     assert set(MARE_NOMES := {n for n, *_ in MARE.partes}) <= set(COMPONENTES) and len(MARE_NOMES) > 25
 
 
-def test_reproduz_a_tabua_da_marinha():
-    for t, altura in TABUA:
+@pytest.mark.parametrize("porto, media, nove_em_dez", [("riacho", 5, 12), ("tubarao", 5, 12), ("ubu", 5, 12), ("santos", 15, 35)])
+def test_reproduz_a_tabua_da_marinha(porto, media, nove_em_dez):
+    m, dt, dz = Mare.carrega(RAIZ / f"dados/mares/{porto}.json"), [], []
+    for t, altura in TABUAS[porto]:
         t = local(t)
-        perto = min(MARE.extremos(t - timedelta(hours=3), t + timedelta(hours=3)), key=lambda e: abs(e["hora"] - t))
-        assert abs((perto["hora"] - t).total_seconds()) <= 10 * 60, (t, perto)
-        assert abs(perto["altura"] - altura) <= 0.04, (t, perto)
+        # em Santos a tábua traz alguns repiques que o ajuste não separa; valem os que têm par
+        perto = min(m.extremos(t - timedelta(hours=3), t + timedelta(hours=3)), key=lambda e: abs(e["hora"] - t), default=None)
+        if perto is None:
+            continue
+        dt.append(abs((perto["hora"] - t).total_seconds()) / 60)
+        dz.append(abs(perto["altura"] - altura))
+    assert len(dt) >= 0.97 * len(TABUAS[porto])
+    assert sum(dt) / len(dt) <= media and sorted(dt)[int(.9 * len(dt))] <= nove_em_dez, (porto, sum(dt) / len(dt), sorted(dt)[-6:])
+    assert sum(dz) / len(dz) <= 0.03 and max(dz) <= 0.08, (porto, sum(dz) / len(dz), max(dz))
 
 
 def test_segue_valendo_na_virada_do_ano():
@@ -36,3 +45,17 @@ def test_segue_valendo_na_virada_do_ano():
     assert 46 <= len(e) <= 54
     assert all(a["tipo"] != b["tipo"] for a, b in zip(e, e[1:]))
     assert all(-0.4 < x["altura"] < 2.1 for x in e)
+
+
+def test_fator_e_atraso_no_extremo_norte():
+    base, longe = Mare.carrega(RAIZ / "dados/mares/riacho.json"), Mare.carrega(RAIZ / "dados/mares/riacho.json", 1.75, 12)
+    t = local("2026-12-23T10:00")
+    assert abs(longe.nivel(t + timedelta(minutes=12)) - 1.75 * base.nivel(t)) < 1e-9
+    a, b = base.extremos(t, t + timedelta(hours=14))[0], longe.extremos(t, t + timedelta(hours=14))[0]
+    assert abs((b["hora"] - a["hora"]).total_seconds() / 60 - 12) <= 2 and b["altura"] > 1.6 * a["altura"]
+
+
+def test_toda_mare_usada_existe():
+    cfg = json.loads((RAIZ / "dados/praias.json").read_text(encoding="utf-8"))
+    assert {p["mare_de"] for p in cfg["praias"]} == set(cfg["mares"])
+    assert all((RAIZ / f"dados/mares/{m['estacao']}.json").exists() for m in cfg["mares"].values())

@@ -7,7 +7,6 @@ bastante para planejar a semana e "clássico" aconteça poucos dias por ano
 """
 from __future__ import annotations
 
-import math
 
 PESOS = {"tamanho": 4.0, "periodo": 3.0, "vento": 3.0, "mare": 1.0}
 ROTULOS = [(2, "Sem onda"), (4, "Fraco"), (6, "Dá para brincar"), (7.5, "Bom"), (9, "Muito bom"), (10.1, "Clássico")]

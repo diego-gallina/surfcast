@@ -6,7 +6,7 @@ on:
     - cron: "7 8 * * *"
   workflow_dispatch:
   push:
-    paths: ["site/**", "surfcast/**", "dados/praias.json", "dados/alcance.json", "dados/mare_ubu.json", "dados/clima.json", ".github/workflows/previsao.yml"]
+    paths: ["site/**", "surfcast/**", "dados/praias.json", "dados/alcance.json", "dados/mares/**", "dados/clima.json", ".github/workflows/previsao.yml"]
 
 concurrency:
   group: previsao

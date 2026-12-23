@@ -1,0 +1,142 @@
+{
+ "estacao": "PORTO DE SANTOS",
+ "lat": -23.9567,
+ "lon": -46.3083,
+ "origem": "Ajuste harmônico à Tábua das Marés 2026 da Marinha do Brasil (CHM)",
+ "prova": {
+  "mares": 370,
+  "achadas": 370,
+  "erro_min": 11.6,
+  "p95_min": 40.6,
+  "max_min": 142.0,
+  "erro_m": 0.022,
+  "max_m": 0.068
+ },
+ "nivel_medio": 0.7665,
+ "componentes": {
+  "SA": {
+   "amplitude": 0.00092,
+   "fase": 69.503
+  },
+  "SSA": {
+   "amplitude": 0.00048,
+   "fase": 39.058
+  },
+  "MM": {
+   "amplitude": 0.0005,
+   "fase": 64.283
+  },
+  "MSF": {
+   "amplitude": 0.0146,
+   "fase": 143.868
+  },
+  "MF": {
+   "amplitude": 0.0019,
+   "fase": 354.141
+  },
+  "Q1": {
+   "amplitude": 0.02963,
+   "fase": 172.363
+  },
+  "O1": {
+   "amplitude": 0.10343,
+   "fase": 215.33
+  },
+  "M1": {
+   "amplitude": 0.01513,
+   "fase": 17.481
+  },
+  "P1": {
+   "amplitude": 0.01841,
+   "fase": 258.593
+  },
+  "K1": {
+   "amplitude": 0.05132,
+   "fase": 93.128
+  },
+  "J1": {
+   "amplitude": 0.00118,
+   "fase": 7.687
+  },
+  "OO1": {
+   "amplitude": 0.00127,
+   "fase": 276.836
+  },
+  "2N2": {
+   "amplitude": 0.01144,
+   "fase": 302.315
+  },
+  "MU2": {
+   "amplitude": 0.00729,
+   "fase": 142.038
+  },
+  "N2": {
+   "amplitude": 0.04176,
+   "fase": 237.554
+  },
+  "NU2": {
+   "amplitude": 0.00635,
+   "fase": 245.073
+  },
+  "M2": {
+   "amplitude": 0.37796,
+   "fase": 174.865
+  },
+  "LDA2": {
+   "amplitude": 0.0019,
+   "fase": 47.114
+  },
+  "L2": {
+   "amplitude": 0.00819,
+   "fase": 145.344
+  },
+  "T2": {
+   "amplitude": 0.01295,
+   "fase": 179.34
+  },
+  "S2": {
+   "amplitude": 0.23499,
+   "fase": 178.092
+  },
+  "K2": {
+   "amplitude": 0.06084,
+   "fase": 180.152
+  },
+  "M3": {
+   "amplitude": 0.06272,
+   "fase": 176.967
+  },
+  "MK3": {
+   "amplitude": 0.027,
+   "fase": 134.241
+  },
+  "SK3": {
+   "amplitude": 0.0165,
+   "fase": 318.03
+  },
+  "MN4": {
+   "amplitude": 0.0012,
+   "fase": 53.281
+  },
+  "M4": {
+   "amplitude": 0.01496,
+   "fase": 134.58
+  },
+  "MS4": {
+   "amplitude": 0.01302,
+   "fase": 336.151
+  },
+  "S4": {
+   "amplitude": 0.00682,
+   "fase": 312.035
+  },
+  "M6": {
+   "amplitude": 0.00951,
+   "fase": 1.532
+  },
+  "2MS6": {
+   "amplitude": 0.01303,
+   "fase": 350.443
+  }
+ }
+}

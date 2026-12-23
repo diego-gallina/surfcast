@@ -1,7 +1,7 @@
 """Ajusta as constantes harmônicas à tábua de marés da Marinha e mede o erro em meses não usados.
 
-Uso: python ferramentas/ajusta_mare.py tabua.json dados/mare_ubu.json
-tabua.json é uma lista de [data-hora local, altura] com as preamares e baixa-mares do ano.
+Uso: python ferramentas/ajusta_mare.py tabua.pdf dados/mares/nome.json
+tabua.pdf é a tábua anual de um porto, baixada do Centro de Hidrografia da Marinha.
 
 Cada maré da tábua dá duas equações: o nível naquele minuto é a altura publicada, e a
 inclinação da curva ali é zero (é um pico ou um vale). Isso basta para achar as componentes
@@ -15,7 +15,9 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from le_tabua import le  # noqa: E402
 from surfcast.mare import COMPONENTES, Mare, argumento, velocidade  # noqa: E402
 
 LOCAL = timezone(timedelta(hours=-3))
@@ -69,7 +71,8 @@ def erro(constantes, tabua):
 
 
 if __name__ == "__main__":
-    bruto = json.loads(Path(sys.argv[1]).read_text())
+    estacao, _, bruto, (lat, lon) = le(sys.argv[1])
+    print(estacao, f"({len(bruto)} marés)")
     tab = [(datetime.fromisoformat(t).replace(tzinfo=LOCAL), z) for t, z in bruto]
     nomes = list(COMPONENTES)
     # prova honesta: ajusta sem três meses espalhados e mede só neles
@@ -80,9 +83,8 @@ if __name__ == "__main__":
     print("meses fora do ajuste (mar, jul, dez):", v := erro(c, prova))
     final = ajusta(tab, nomes)
     print("ano inteiro:", erro(final, tab))
-    final = {"estacao": "Terminal da Ponta do Ubu (Anchieta, ES)", "lat": -20.788, "lon": -40.570,
-             "origem": "Ajuste harmônico à Tábua das Marés 2026 da Marinha do Brasil (CHM), estação 37",
-             "prova": v, **final}
+    final = {"estacao": estacao, "lat": lat, "lon": lon,
+             "origem": f"Ajuste harmônico à Tábua das Marés {bruto[0][0][:4]} da Marinha do Brasil (CHM)", "prova": v, **final}
     for n, k in sorted(final["componentes"].items(), key=lambda x: -x[1]["amplitude"])[:12]:
         print(f"  {n:5} {k['amplitude']:.4f} m  {k['fase']:6.1f}°")
     if len(sys.argv) > 2:

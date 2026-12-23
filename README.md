@@ -1,8 +1,20 @@
-# Surfcast ES
+# Surfcast
 
-Previsão de surf praia a praia em Anchieta e Guarapari: **Castelhanos, Ubu, Meaípe, Setibão e D’Ulé**. Atualiza sozinha uma vez por dia e responde o que interessa: onde cair, a que horas, e por quê.
+Previsão de surf praia a praia em **37 praias**: o litoral do Espírito Santo de Itaúnas a Presidente Kennedy, e a Baixada Santista. Atualiza sozinha uma vez por dia e responde o que interessa: onde cair, a que horas, e por quê.
 
-Os sites de previsão mostram o mar aberto, e há guia que põe todas essas praias olhando para leste. Não é assim: Ubu e Meaípe olham para o sul, e por isso o vento nordeste, o mais comum da região, ali é terral. Este projeto leva a onda do mar aberto até cada praia, contando a costa, as ilhas e o fundo.
+**No ar:** https://diego-gallina.github.io/surfcast/
+
+| Região | Praias |
+|---|---|
+| Extremo norte | Itaúnas, Guaxindiba, Guriri |
+| Rio Doce | Pontal do Ipiranga, Povoação, Regência |
+| Aracruz e Serra | Barra do Sahy, Praia Grande, Jacaraípe, Manguinhos, Carapebus |
+| Vitória e Vila Velha | Camburi, Praia da Costa, Itaparica, Barra do Jucu, Buraco |
+| Guarapari e Anchieta | D’Ulé, Setibão, Praia do Morro, Meaípe, Ubu, Castelhanos, Iriri |
+| Litoral sul | Piúma, Itaipava, Marataízes, Marobá, Praia das Neves |
+| Baixada Santista (SP) | Riviera, Bertioga, Pernambuco, Enseada, Pitangueiras, Tombo, Santos, Itararé, Praia Grande |
+
+Os sites de previsão mostram o mar aberto, e há guia que põe praias daqui todas olhando para leste. Não é assim: Ubu e Meaípe olham para o sul, e por isso o vento nordeste, o mais comum da região, ali é terral. Este projeto leva a onda do mar aberto até cada praia, contando a costa, as ilhas e o fundo.
 
 ## Ver no seu computador
 
@@ -24,8 +36,8 @@ Depois abra http://localhost:8000. O primeiro comando busca os dados e escreve a
 2. **Até a praia.** Cada trem é levado por raios que curvam no raso e morrem quando batem em terra. O resultado, por período e direção, fica em `dados/alcance.json`.
 3. **Quebra.** A altura na arrebentação segue Komar e Gaughan (1972). Vaga com menos de 6 s conta cada vez menos, porque mexe o mar mas não dá onda.
 4. **Vento.** Média de ECMWF, GFS e Météo-France, classificada pelo ângulo com a praia. Se a fonte principal recusar, entra a MET Norway.
-5. **Maré.** Calculada aqui mesmo, com 31 componentes ajustadas à tábua da Marinha para Ubu.
-6. **Nota.** Tamanho (4), período (3) e vento (3) somam 10. Onde a preferência de maré é conhecida, ela também entra. A régua é a do ES: "clássico" sai em cerca de 13 dias por ano em D’Ulé e 3 em Ubu.
+5. **Maré.** Calculada aqui mesmo, com 31 componentes ajustadas às tábuas da Marinha para Barra do Riacho, Tubarão, Ubu e Santos. Do Pontal do Ipiranga para o norte, onde não há tábua, vale a de Barra do Riacho com fator e atraso tirados de um modelo de nível do mar: em Itaúnas a maré é quase o dobro.
+6. **Nota.** Tamanho (4), período (3) e vento (3) somam 10. Onde a preferência de maré é conhecida, ela também entra. A régua é a do ES, usada também em SP: "clássico" sai em cerca de 13 dias por ano em D’Ulé e 3 em Ubu.
 
 ## O que já foi provado
 
@@ -34,12 +46,17 @@ Depois abra http://localhost:8000. O primeiro comando busca os dados e escreve a
 | Altura em mar aberto | Boia ES-1, 2.253 horas | Erro médio de 11 cm, viés de −2 cm |
 | Período de pico | Boia ES-1, 2.046 horas | Sem viés, erro típico de 1,5 s |
 | Vento | Boia ES-1, 5.394 horas | Erro típico de 4,8 km/h, 28% menor que o do GFS |
-| Maré | Tábua da Marinha, 3 meses fora do ajuste | 3,4 min e 1 cm em média |
+| Maré no ES | Tábuas da Marinha, 3 meses fora do ajuste | 3 a 4 min e 1 cm em média |
+| Maré em Santos | Tábua da Marinha, 3 meses fora do ajuste | 12 min e 2 cm em média |
 | Raios | Lei de Snell em fundo plano inclinado | Diferença de 0,0001 no seno do ângulo |
 
 `python3 ferramentas/confere_boia.py` refaz as provas da boia.
 
-**O que falta provar:** o tamanho da onda na areia. Ninguém mede onda nessas praias. Uma pista a favor: a ressaca [noticiada em Anchieta](https://eshoje.com.br/espirito-santo/2026/07/marinha-alerta-para-ventos-fortes-e-mar-agitado-no-es/) em 14 e 15 de julho de 2026 sai na reconstituição como o 20º maior dia entre 1.816. A prova de verdade vem de quem cai: use **Contar como estava o mar**, no site.
+**O que falta provar:** o tamanho da onda na areia. Ninguém mede onda nessas praias. Uma pista a favor: a ressaca [noticiada em Anchieta](https://eshoje.com.br/espirito-santo/2026/07/marinha-alerta-para-ventos-fortes-e-mar-agitado-no-es/) em 14 e 15 de julho de 2026 sai na reconstituição como o 20º maior dia entre 1.816. Outra: a conta não sabe a fama de praia nenhuma, e em 535 dias refeitos com vento medido ela põe Regência no topo do estado e Praia do Morro, Piúma e Camburi entre as mansas. A prova de verdade vem de quem cai: use **Contar como estava o mar**, no site.
+
+## Câmeras
+
+Doze praias têm câmera. As do YouTube e da Windy abrem dentro do site, e só depois do toque; as outras são link para a página do dono. Toda manhã o cálculo confere se cada vídeo do YouTube ainda existe. Se saiu do ar, o site passa a abrir a transmissão atual do canal, e o registro da rodada avisa qual trocar em `dados/praias.json`.
 
 ## Ajustar
 
@@ -47,23 +64,32 @@ Tudo que é de cada praia está em `dados/praias.json`:
 
 - `fator`: multiplica o tamanho calculado. Se Castelhanos sempre quebra menor que o previsto, ponha `"fator": 0.8`.
 - `mare`: a maré que o pico pede. `centro` vai de 0 (seca) a 1 (cheia).
-- `sobre`, `certeza` e `camera`: os textos e o link da câmera.
+- `camera`: `{"tipo": "link", "url", "dono"}`, `{"tipo": "youtube", "video", "canal", "url", "dono"}` ou `{"tipo": "windy", "id", "url", "dono"}`.
+- `sobre` e `certeza`: os textos do lugar. Sem eles, o site descreve a praia pelo que a conta achou.
+- `artigo`: `"a"`, `"o"` ou vazio, para escrever "na Riviera", "no Tombo", "em Ubu".
 
 As curvas da nota ficam em `surfcast/nota.py`.
 
 ### Incluir uma praia
 
-1. Ponha o contorno dela, do OpenStreetMap, em `dados/litoral.json`, dentro de `praias`.
-2. Acrescente a entrada em `dados/praias.json`. `ponto_modelo` é o ponto do MFWAM mais próximo com mar aberto à frente.
-3. Refaça as tabelas:
+1. Acrescente a entrada em `dados/praias.json`: `centro` é um ponto na areia, `trecho_m` o comprimento da praia, `mare_de` uma das marés listadas ali. A orientação e o ponto do modelo saem da costa.
+2. Refaça as tabelas:
 
 ```bash
-pip install -r ferramentas/requirements.txt && python3 ferramentas/alcance.py && python3 ferramentas/mapa.py && python3 ferramentas/clima.py
+pip install -r ferramentas/requirements.txt
 ```
+
+```bash
+python3 ferramentas/alcance.py && python3 ferramentas/mapa.py && python3 ferramentas/clima.py
+```
+
+Para uma praia fora do ES e da Baixada, acrescente antes a costa em `dados/litoral.json` (terra à esquerda da linha, como no OpenStreetMap) e o fundo com `ferramentas/fundo.py`. Para outro porto de maré, baixe a tábua em PDF da Marinha e rode `ferramentas/ajusta_mare.py`.
 
 ## Publicar e atualizar todo dia
 
-`.github/workflows/previsao.yml` roda às 5h07 de Brasília, grava a previsão no repositório e publica o site. O agendamento só vale no ramo principal. Para o site ir ao ar, ligue uma vez em **Settings > Pages > Source: GitHub Actions**.
+`.github/workflows/previsao.yml` roda às 5h07 de Brasília, grava a previsão no repositório e publica o site no GitHub Pages. O agendamento só vale no ramo principal. Num repositório copiado, ligue uma vez em **Settings > Pages > Source: GitHub Actions**.
+
+Para rodar fora de hora: aba **Actions**, **Previsão diária**, **Run workflow**. O GitHub desliga agendamentos de repositório parado há 60 dias; aqui a própria previsão gravada todo dia conta como atividade.
 
 ## Testes
 
@@ -79,7 +105,8 @@ node --test testes/mar.test.mjs
 
 - As provas valem para as primeiras horas da previsão. Dali em diante o erro cresce, e a linha "Confiança" do site mostra isso.
 - O mapa de fundo tem células de 450 m. Laje e banco de areia não aparecem.
-- Meaípe é a mais incerta, por causa da ponta e da laje na frente.
+- Praia abrigada erra mais que praia aberta. Meaípe, Praia do Morro, Camburi, Pernambuco e Santos são as mais incertas.
+- Na Baixada Santista nada foi conferido com boia, e a régua da nota é a do ES. Trate como estimativa.
 - "Setiba" aqui é o **Setibão**: a enseada central de Setiba é cercada de pedras e quase não tem onda.
 - O Open-Meteo gratuito é só para uso não comercial. Com anúncio ou assinatura, precisa do plano pago.
 - Não use para navegação.

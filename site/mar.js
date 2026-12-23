@@ -69,7 +69,7 @@ precision highp float; precision highp sampler2D;
 in vec2 uv; out vec4 cor;
 uniform sampler2D campo; uniform ivec2 dim; uniform vec3 grade; uniform vec4 vista;
 uniform vec2 passo, taxa, forca; uniform float tempo, prof;
-uniform vec3 fundo, raso, espuma;
+uniform vec3 fundo, meio, raso, espuma;
 vec4 le(vec2 q){
   vec2 g = (q - grade.xy) / grade.z - .5, i = floor(g), f = g - i;
   ivec2 a = clamp(ivec2(i), ivec2(0), dim - 1), b = clamp(ivec2(i) + 1, ivec2(0), dim - 1);
@@ -88,7 +88,8 @@ float nuvem(vec2 p){ vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f);
 void main(){
   vec2 q = mix(vista.xy, vista.zw, uv);
   vec4 v = le(q);
-  vec3 c = mix(raso, fundo, smoothstep(0., 1., pow(clamp(v.b / prof, 0., 1.), .7)));
+  float f = smoothstep(0., 1., pow(clamp(v.b / prof, 0., 1.), .7));
+  vec3 c = mix(mix(raso, meio, min(1., f * 2.)), fundo, max(0., f * 2. - 1.));
   // as séries: trechos da crista acendem e apagam, como no mar
   vec2 m = q / (passo.x * 5.);
   float serie = .4 + .75 * nuvem(m + tempo * .05), outra = nuvem(m * 1.3 + 7. - tempo * .04);
@@ -120,10 +121,10 @@ export class Mar {
     this.u = n => gl.getUniformLocation(p, n);
   }
 
-  // outra praia, mesma tela
-  troca(fundo) { this.g = estica(fundo, { o: 0, l: 0, s: 0, n: 0 }); this.campos.clear(); this.dados = null; return this; }
+  // outro lugar, mesma tela
+  troca(fundo, margens = { o: 0, l: 0, s: 0, n: 0 }) { this.g = estica(fundo, margens); this.campos.clear(); this.dados = null; return this; }
 
-  // vista: retângulo em km {x0, y0, x1, y1}; cores: {fundo, raso, espuma} em [r, g, b] de 0 a 1
+  // vista: retângulo em km {x0, y0, x1, y1}; cores: {raso, meio, fundo, espuma} em [r, g, b] de 0 a 1
   mostra(vista, cores) {
     this.vista = vista; this.cores = cores;
     const r = this.tela.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
@@ -163,7 +164,7 @@ export class Mar {
     gl.uniform2i(u('dim'), this.g.nx, this.g.ny); gl.uniform3f(u('grade'), this.g.x0, this.g.y0, this.g.passo); gl.uniform4f(u('vista'), v.x0, v.y0, v.x1, v.y1);
     gl.uniform2f(u('passo'), ...r.passo); gl.uniform2f(u('taxa'), ...r.taxa); gl.uniform2f(u('forca'), ...r.forca);
     gl.uniform1f(u('tempo'), t); gl.uniform1f(u('prof'), this.prof);
-    gl.uniform3f(u('fundo'), ...c.fundo); gl.uniform3f(u('raso'), ...c.raso); gl.uniform3f(u('espuma'), ...c.espuma);
+    gl.uniform3f(u('fundo'), ...c.fundo); gl.uniform3f(u('meio'), ...c.meio); gl.uniform3f(u('raso'), ...c.raso); gl.uniform3f(u('espuma'), ...c.espuma);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
@@ -175,7 +176,7 @@ export class Mar {
       const i = gx | 0, j = gy | 0, a = gx - i, b = gy - j, k = 4 * (j * nx + i), d = this.dados;
       const le = o => (d[k + o] * (1 - a) + d[k + 4 + o] * a) * (1 - b) + (d[k + 4 * nx + o] * (1 - a) + d[k + 4 * nx + 4 + o] * a) * b;
       const f = (le(0) / r.passo[0]) % 1, e = Math.exp(-(1 - (f < 0 ? f + 1 : f)) / .1) * r.forca[0], q = Math.min(1, le(2) / this.prof) ** .7, o = 4 * (y * W + x);
-      for (let s = 0; s < 3; s++) { const m = c.raso[s] + (c.fundo[s] - c.raso[s]) * q; im.data[o + s] = 255 * (m + (c.espuma[s] - m) * e); }
+      for (let s = 0; s < 3; s++) { const [de, ate, k] = q < .5 ? [c.raso, c.meio, q * 2] : [c.meio, c.fundo, q * 2 - 1], m = de[s] + (ate[s] - de[s]) * k; im.data[o + s] = 255 * (m + (c.espuma[s] - m) * e); }
       im.data[o + 3] = 255;
     }
     this.plano.putImageData(im, 0, 0);

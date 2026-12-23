@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import math
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import fontes, texto
@@ -15,6 +15,8 @@ from .sol import lua, nasce_poe
 
 RAIZ = Path(__file__).resolve().parent.parent
 DIAS = 7
+PRIMEIRA, ULTIMA = 5, 18  # horas do dia que interessam a quem surfa
+POR_DIA = ULTIMA - PRIMEIRA + 1
 VENTOS = ["calmo", "terral", "terral de lado", "lateral", "maral de lado", "maral"]
 
 
@@ -64,10 +66,10 @@ def janela(horas: list[dict]) -> dict | None:
 def confianca(d: int, total: list, outros: list, desacordo: list) -> str:
     """Cai com a distância no tempo e quando os modelos discordam da tendência."""
     nivel = 2 if d <= 2 else 1 if d <= 4 else 0
-    faixa = range(24 * d, min(24 * d + 24, len(total)))
+    faixa = range(POR_DIA * d, min(POR_DIA * (d + 1), len(total)))
     for o in outros:
         r = [b / a for a, b in zip(total, o) if a and b]
-        if len(r) < 48:
+        if len(r) < 30:
             continue
         base = sorted(r)[len(r) // 2]
         dif = [abs(o[i] / total[i] / base - 1) for i in faixa if i < len(o) and o[i] and total[i]]
@@ -80,11 +82,19 @@ def confianca(d: int, total: list, outros: list, desacordo: list) -> str:
     return ["baixa", "média", "alta"][max(0, nivel)]
 
 
+def melhor_do_dia(praias: list[dict], d: int) -> dict:
+    ordem = sorted((p for p in praias if p["dias"][d]), key=lambda p: -p["dias"][d]["nota"])
+    # {quando} vira "Hoje", "Amanhã" ou o dia da semana no navegador, na data de quem está lendo
+    if not ordem:
+        return {"melhor": None, "manchete": "{quando} ainda sem previsão"}
+    return {"melhor": ordem[0]["id"], "manchete": texto.manchete("{quando}", ordem[0]["nome"], ordem[0]["dias"][d], ordem[0]["artigo"])}
+
+
 def monta(agora: datetime, mar: dict, ar: dict) -> dict:
-    cfg, alc, clima = le("praias.json")["praias"], le("alcance.json"), le("clima.json")
-    maregrafo = Mare.carrega(RAIZ / "dados/mare_ubu.json")
+    cfg, alc, clima = le("praias.json"), le("alcance.json"), le("clima.json")
+    lugares = cfg["praias"]
     hoje = agora.astimezone(LOCAL).replace(hour=0, minute=0, second=0, microsecond=0)
-    horas = [hoje + timedelta(hours=i) for i in range(24 * DIAS)]
+    horas = [hoje + timedelta(days=d, hours=h) for d in range(DIAS) for h in range(PRIMEIRA, ULTIMA + 1)]
     chave = [t.strftime("%Y-%m-%dT%H:%M") for t in horas]
     im, iv = {t: i for i, t in enumerate(mar["horas"])}, {t: i for i, t in enumerate(ar["horas"])}
 
@@ -92,46 +102,37 @@ def monta(agora: datetime, mar: dict, ar: dict) -> dict:
         i = indice.get(t)
         return lista[i] if i is not None and i < len(lista) else None
 
-    nivel = [maregrafo.nivel(t) for t in horas]
-    enchendo = [maregrafo.nivel(t + timedelta(minutes=10)) > maregrafo.nivel(t - timedelta(minutes=10)) for t in horas]
-    extremos = maregrafo.extremos(horas[0], horas[-1] + timedelta(hours=1))
-    pontos = sorted({tuple(p["ponto_modelo"]) for p in cfg})
-    lat0, lon0 = sum(p["lat"] for p in alc["praias"].values()) / len(cfg), sum(p["lon"] for p in alc["praias"].values()) / len(cfg)
-
-    dias = []
-    for d in range(DIAS):
-        dia = (hoje + timedelta(days=d)).date()
-        n, p = nasce_poe(dia, lat0, lon0)
-        dias.append({"data": dia.isoformat(), "semana": texto.DIAS[dia.weekday()], "nasce": n.astimezone(LOCAL).strftime("%H:%M"),
-                     "poe": p.astimezone(LOCAL).strftime("%H:%M"), **lua(horas[24 * d] + timedelta(hours=12)),
-                     "_ini": n.astimezone(LOCAL), "_fim": p.astimezone(LOCAL)})
-
-    nos = []
-    for k, _ in enumerate(pontos):
-        p = mar["pontos"][k]
-        nos.append({"lat": p["lat"], "lon": p["lon"], "total": [arred(em(p["total"], im, t), 2) for t in chave], "trens": [[], [], []]})
+    mares = {}
+    for nome, m in cfg["mares"].items():
+        g = Mare.carrega(RAIZ / f"dados/mares/{m['estacao']}.json", m.get("fator", 1), m.get("atraso_min", 0))
+        mares[nome] = {"nivel": [g.nivel(t) for t in horas],
+                       "enche": [g.nivel(t + timedelta(minutes=10)) > g.nivel(t - timedelta(minutes=10)) for t in horas],
+                       "extremos": g.extremos(hoje, hoje + timedelta(days=DIAS))}
+    pontos = sorted({tuple(alc["praias"][p["id"]]["ponto"]) for p in lugares})
+    nos = [{"total": [arred(em(p["total"], im, t), 2) for t in chave], "trens": [[None] * len(chave) for _ in range(3)]} for p in mar["pontos"]]
+    dias = [{"data": (hoje + timedelta(days=d)).date().isoformat(), "semana": texto.DIAS[(hoje + timedelta(days=d)).weekday()], **lua(hoje + timedelta(days=d, hours=12))} for d in range(DIAS)]
 
     praias = []
-    for ip, c in enumerate(cfg):
-        a, k = alc["praias"][c["id"]], pontos.index(tuple(c["ponto_modelo"]))
+    for ip, c in enumerate(lugares):
+        a = alc["praias"][c["id"]]
+        k, m = pontos.index(tuple(a["ponto"])), mares[c["mare_de"]]
         alcance, pm, pv = Alcance(alc["periodos"], a["tabela"]), mar["pontos"][k], ar["pontos"][ip]
-        s = {x: [] for x in ("hb", "tp", "dir", "nota", "vento", "kmh", "vdir", "rajada", "teto", "entra", "tpd")}
+        s = {x: [] for x in ("hb", "tp", "dir", "nota", "vento", "kmh", "vdir", "teto", "entra", "tpd")}
         partes = {x: [] for x in ("tamanho", "periodo", "vento", "mare")}
         chega = [[], [], []]
-        maximo = {}
-        lista = []
+        maximo, lista = {}, []
         for i, t in enumerate(chave):
             trens = [{"h": em(x["h"], im, t), "t": em(x["t"], im, t), "dir": em(x["dir"], im, t), "id": j} for j, x in enumerate(pm["trens"])]
             tem = any(x["h"] is not None for x in trens)
             r = na_praia(trens, em(pm["periodo"], im, t), alcance, a["prof_ponto"], c.get("fator", 1)) if tem else {"hb": None, "tp": None, "dir": None, "trens": []}
-            kmh, vd, rj = em(pv["kmh"], iv, t), em(pv["dir"], iv, t), em(pv["rajada"], iv, t)
-            qm = gosto_mare(nivel[i], enchendo[i], c.get("mare"))
+            kmh, vd = em(pv["kmh"], iv, t), em(pv["dir"], iv, t)
+            qm = gosto_mare(m["nivel"][i], m["enche"][i], c.get("mare"))
             n = avalia(r["hb"], r["tp"], kmh, vd, a["olha"], qm) if r["hb"] is not None else {"nota": None}
-            s["hb"].append(arred(r["hb"], 2)), s["tp"].append(arred(r["tp"], 1)), s["dir"].append(arred(r["dir"]))
-            s["kmh"].append(arred(kmh)), s["vdir"].append(arred(vd)), s["rajada"].append(arred(rj))
-            s["nota"].append(n["nota"]), s["vento"].append(VENTOS.index(n["vento"]) if n.get("vento") else None), s["teto"].append(n.get("teto"))
             manda = r["trens"][r["manda"]] if r.get("tp") else None  # o trem que mais pesa é o que o surfista vê
-            s["entra"].append(arred(100 * manda["chega"]) if manda else None), s["tpd"].append(arred(manda["tp"], 1) if manda else None)
+            for campo, v in {"hb": arred(r["hb"], 2), "tp": arred(r["tp"], 1), "dir": arred(r["dir"]), "kmh": arred(kmh), "vdir": arred(vd), "nota": n["nota"],
+                             "vento": VENTOS.index(n["vento"]) if n.get("vento") else None, "teto": n.get("teto"),
+                             "entra": arred(100 * manda["chega"]) if manda else None, "tpd": arred(manda["tp"], 1) if manda else None}.items():
+                s[campo].append(v)
             for x in partes:
                 partes[x].append(n.get("partes", {}).get(x))
             maximo = n.get("maximo") or maximo
@@ -139,87 +140,98 @@ def monta(agora: datetime, mar: dict, ar: dict) -> dict:
             for j in range(3):
                 x = por_id.get(j)
                 chega[j].append(arred(x["hb"], 2) if x else None)
-                if len(nos[k]["trens"][j]) <= i:
-                    nos[k]["trens"][j].append([arred(x["h"], 2), arred(x["tp"], 1), arred(x["dir"])] if x else None)
-            perto = min(extremos, key=lambda e: abs(e["hora"] - horas[i]))
-            fase = perto["tipo"] if abs(perto["hora"] - horas[i]) <= timedelta(minutes=45) else "enchendo" if enchendo[i] else "secando"
-            lista.append({"i": i, "h": i % 24, "t": horas[i], "hb": r["hb"], "tp": manda["tp"] if manda else None, "dir": r["dir"], "nota": n["nota"], "kmh": kmh, "vdir": vd, "vento": n.get("vento"), "mare": fase})
+                if x:
+                    nos[k]["trens"][j][i] = [arred(x["h"], 2), arred(x["tp"], 1), arred(x["dir"])]
+            perto = min(m["extremos"], key=lambda e: abs(e["hora"] - horas[i]))
+            fase = perto["tipo"] if abs(perto["hora"] - horas[i]) <= timedelta(minutes=45) else "enchendo" if m["enche"][i] else "secando"
+            lista.append({"h": horas[i].hour, "t": horas[i], "hb": r["hb"], "tp": manda["tp"] if manda else None, "dir": r["dir"], "nota": n["nota"], "kmh": kmh, "vdir": vd, "vento": n.get("vento"), "mare": fase})
         por_dia = []
         for d, D in enumerate(dias):
-            luz = [x for x in lista[24 * d:24 * d + 24] if D["_ini"] - timedelta(minutes=35) <= x["t"] <= D["_fim"] - timedelta(minutes=15)]
+            nasce, poe = nasce_poe(horas[POR_DIA * d].date(), a["lat"], a["lon"])
+            luz = [x for x in lista[POR_DIA * d:POR_DIA * (d + 1)] if nasce - timedelta(minutes=35) <= x["t"] <= poe - timedelta(minutes=15)]
             j = janela(luz)
             if j:
                 maior = max(x["hb"] for x in luz if x["hb"] is not None)
-                mes = clima["praias"][c["id"]][int(D["data"][5:7]) - 1]
+                mes = clima["praias"].get(c["id"], [None] * 12)[int(D["data"][5:7]) - 1]
                 j = {**{x: (arred(v, 2) if isinstance(v, float) else v) for x, v in j.items()}, "texto": texto.da_praia(j), "vento_dia": texto.vento_do_dia(luz),
-                     "tamanho": texto.tamanho(j["hb"]), "corpo": texto.corpo(j["hb"]), "percentil": percentil(maior, clima["quantis"], mes)}
+                     "percentil": percentil(maior, clima["quantis"], mes) if mes else None}
             por_dia.append(j)
-        praias.append({"id": c["id"], "nome": c["nome"], "cidade": c["cidade"], "lat": a["lat"], "lon": a["lon"], "olha": a["olha"], "no": k,
-                       "prof_ponto": a["prof_ponto"], "dist_ponto_km": a["dist_ponto_km"], "sobre": c.get("sobre", ""), "certeza": c.get("certeza", ""),
-                       "camera": c.get("camera"), "mare": c.get("mare", {}).get("texto") if c.get("mare") else None,
+        media = [sum(l[i] for l in a["tabela"][2:5]) / 3 for i in range(len(alc["direcoes"]))]
+        sobre, certeza = texto.descreve(a["olha"], alc["direcoes"], media)
+        praias.append({"id": c["id"], "nome": c["nome"], "artigo": c.get("artigo", ""), "cidade": c["cidade"], "regiao": c["regiao"], "olha": a["olha"], "no": k, "mare_de": c["mare_de"],
+                       "sobre": c.get("sobre", sobre), "certeza": c.get("certeza", certeza), "camera": c.get("camera"), "mare": c.get("mare", {}).get("texto"),
                        **s, "partes": {x: v for x, v in partes.items() if any(y is not None for y in v)}, "maximo": maximo, "chega": chega, "dias": por_dia})
 
-    for d, D in enumerate(dias):
-        D["confianca"] = confianca(d, [em(mar["pontos"][-1]["total"], im, t) for t in chave],
-                                   [[em(o, im, t) for t in chave] for o in mar["pontos"][-1].get("outros", [])],
-                                   [em(ar["pontos"][0]["desacordo"], iv, t) for t in chave])
-        ordem = sorted((p for p in praias if p["dias"][d]), key=lambda p: -p["dias"][d]["nota"])
-        D["melhor"] = ordem[0]["id"] if ordem else None
-        # {quando} vira "Hoje", "Amanhã" ou o dia da semana no navegador, na data de quem está lendo
-        D["manchete"] = texto.manchete("{quando}", ordem[0]["nome"], ordem[0]["dias"][d]) if ordem else "{quando} ainda sem previsão"
-        del D["_ini"], D["_fim"]
-
-    agua = em(mar.get("agua", []), im, agora.astimezone(LOCAL).strftime("%Y-%m-%dT%H:00"))
-    pv = ar["pontos"][0]
+    regioes = []
+    for g in cfg["regioes"]:
+        dela = [p for p in praias if p["regiao"] == g["id"]]
+        a, p0, ip = alc["praias"][dela[0]["id"]], mar["pontos"][dela[0]["no"]], [c["id"] for c in lugares].index(dela[0]["id"])
+        por_dia = []
+        for d in range(DIAS):
+            n, p = (x.astimezone(LOCAL).strftime("%H:%M") for x in nasce_poe(horas[POR_DIA * d].date(), a["lat"], a["lon"]))
+            por_dia.append({**melhor_do_dia(dela, d), "nasce": n, "poe": p,
+                            "confianca": confianca(d, [em(p0["total"], im, t) for t in chave], [[em(o, im, t) for t in chave] for o in p0.get("outros", [])], [em(ar["pontos"][ip]["desacordo"], iv, t) for t in chave])})
+        regioes.append({**g, "dias": por_dia})
+    estados = {uf: [melhor_do_dia([p for p in praias if next(g["uf"] for g in cfg["regioes"] if g["id"] == p["regiao"]) == uf], d) for d in range(DIAS)] for uf in dict.fromkeys(g["uf"] for g in cfg["regioes"])}
     return {
         "gerado_em": agora.astimezone(LOCAL).isoformat(timespec="minutes"),
-        "ondas": {"fonte": "MFWAM (Météo-France), via Open-Meteo", "rodada": mar.get("rodada"), "obtido_em": mar.get("obtido_em"), "velho": mar.get("velho", False)},
-        "vento": {"fonte": ar["fonte"], "obtido_em": ar.get("obtido_em"), "velho": ar.get("velho", False)},
-        "horas": chave, "dias": dias, "ventos": VENTOS, "agua": arred(agua),
-        "ar": [arred(em(pv["ar"], iv, t)) for t in chave], "chuva": [arred(em(pv["chuva"], iv, t), 1) for t in chave],
-        "mare": {"nivel": [round(z, 2) for z in nivel], "medio": round(maregrafo.medio, 2),
-                 "extremos": [{"hora": e["hora"].strftime("%Y-%m-%dT%H:%M"), "altura": e["altura"], "tipo": e["tipo"]} for e in extremos]},
+        "ondas": {"rodada": mar.get("rodada"), "velho": mar.get("velho", False)}, "vento": {"fonte": ar["fonte"], "velho": ar.get("velho", False)},
+        "primeira": PRIMEIRA, "ultima": ULTIMA, "ventos": VENTOS, "desde": clima["de"][:4], "dias": dias, "regioes": regioes, "estados": estados,
+        "mares": {n: {"nivel": [round(z, 2) for z in m["nivel"]], "enche": [int(x) for x in m["enche"]],
+                      "extremos": [[e["hora"].strftime("%Y-%m-%dT%H:%M"), e["altura"], int(e["tipo"] == "alta")] for e in m["extremos"]]} for n, m in mares.items()},
         "nos": nos, "praias": praias,
-        "clima": {"de": clima["de"], "ate": clima["ate"]},
     }
 
 
 def resumo_historico(p: dict) -> dict:
-    """Só o que serve para conferir depois: seis horários por dia, por praia."""
-    idx = [i for i in range(len(p["horas"])) if i % 24 in (6, 8, 10, 12, 14, 16)]
-    return {"gerado_em": p["gerado_em"], "vento": p["vento"]["fonte"], "horas": [p["horas"][i] for i in idx],
-            "praias": {x["id"]: {c: [x[c][i] for i in idx] for c in ("hb", "tp", "dir", "nota", "kmh", "vdir")} for x in p["praias"]}}
+    """Só o que serve para conferir depois: quatro horários por dia, nos quatro primeiros dias."""
+    idx = [d * POR_DIA + h - PRIMEIRA for d in range(4) for h in (6, 9, 12, 16)]
+    return {"gerado_em": p["gerado_em"], "vento": p["vento"]["fonte"], "horas": [6, 9, 12, 16], "de": p["dias"][0]["data"],
+            "praias": {x["id"]: {c: [x[c][i] for i in idx] for c in ("hb", "tpd", "dir", "nota", "kmh", "vdir")} for x in p["praias"]}}
 
 
 def confere(p: dict) -> None:
     """Barreira antes de gravar: previsão quebrada não substitui a de ontem."""
     for x in p["praias"]:
-        amanha = [v for v in x["hb"][24:72] if v is not None]
-        if len(amanha) < 40 or not all(0 <= v < 9 for v in amanha):
+        perto = [v for v in x["hb"][POR_DIA:3 * POR_DIA] if v is not None]
+        if len(perto) < 1.7 * POR_DIA or not all(0 <= v < 9 for v in perto):
             raise ValueError(f"{x['nome']}: onda faltando ou fora do possível nos próximos dias")
-        if sum(v is not None for v in x["nota"][24:72]) < 40:
+        if sum(v is not None for v in x["nota"][POR_DIA:3 * POR_DIA]) < 1.7 * POR_DIA:
             raise ValueError(f"{x['nome']}: nota faltando nos próximos dias")
+
+
+def pontos_de_busca() -> tuple[list, list]:
+    """(pontos do modelo de ondas, pontos de vento a 3 km da areia, na direção para onde a praia olha)."""
+    alc, vento = le("alcance.json")["praias"], []
+    for c in le("praias.json")["praias"]:
+        a = alc[c["id"]]
+        r = math.radians(a["olha"])
+        vento.append((a["lat"] + 3 / 111.2 * math.cos(r), a["lon"] + 3 / 111.2 / math.cos(math.radians(a["lat"])) * math.sin(r)))
+    return sorted({tuple(alc[c["id"]]["ponto"]) for c in le("praias.json")["praias"]}), vento
+
+
+def cameras(p: dict) -> None:
+    """Tira da previsão o vídeo que saiu do ar; sem ele, o site abre a transmissão atual do canal."""
+    for x in p["praias"]:
+        c = x["camera"]
+        if c and c["tipo"] == "youtube" and fontes.video_no_ar(c["video"]) is False:
+            print(f"  câmera: o vídeo de {x['nome']} saiu do ar ({c['video']}); atualize dados/praias.json")
+            x["camera"] = {k: v for k, v in c.items() if k != "video"}
 
 
 def principal(agora: datetime | None = None) -> dict:
     agora = agora or datetime.now(LOCAL)
-    cfg, alc = le("praias.json")["praias"], le("alcance.json")["praias"]
-    pontos = sorted({tuple(p["ponto_modelo"]) for p in cfg})
-    # vento medido um pouco para fora da areia, na direção para onde a praia olha
-    fora = []
-    for c in cfg:
-        a = alc[c["id"]]
-        r = math.radians(a["olha"])
-        fora.append((a["lat"] + 3 / 111.2 * math.cos(r), a["lon"] + 3 / 111.2 / math.cos(math.radians(a["lat"])) * math.sin(r)))
+    onda, vento = pontos_de_busca()
     pasta = RAIZ / "dados/ultimo"
-    mar, _ = fontes.com_memoria("ondas", [lambda: fontes.ondas(pontos, DIAS + 1)], pasta, agora)
-    ar, _ = fontes.com_memoria("vento", [lambda: fontes.vento_openmeteo(fora, DIAS + 1), lambda: fontes.vento_noruega(fora, DIAS + 1)], pasta, agora)
+    mar, _ = fontes.com_memoria("ondas", [lambda: fontes.ondas(onda, DIAS + 1)], pasta, agora)
+    ar, _ = fontes.com_memoria("vento", [lambda: fontes.vento_openmeteo(vento, DIAS + 1), lambda: fontes.vento_noruega(vento, DIAS + 1)], pasta, agora)
     p = monta(agora, mar, ar)
     confere(p)
+    cameras(p)
     saida = RAIZ / "site/dados/previsao.json"
     saida.parent.mkdir(parents=True, exist_ok=True)
     saida.write_text(json.dumps(p, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-    hist = RAIZ / "dados/historico" / f"{p['horas'][0][:10]}.json"
+    hist = RAIZ / "dados/historico" / f"{p['dias'][0]['data']}.json"
     hist.parent.mkdir(parents=True, exist_ok=True)
     hist.write_text(json.dumps(resumo_historico(p), ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     return p

@@ -32,6 +32,23 @@ def test_manchete_acompanha_a_nota():
     assert texto.horario(8, 8) == "às 8h"
 
 
+def test_manchete_usa_o_artigo_do_nome():
+    j = {"ini": 6, "fim": 9}
+    assert texto.manchete("Hoje", "Riviera", {**j, "nota": 5.0}, "a") == "Hoje dá para brincar na Riviera, das 6h às 9h"
+    assert texto.manchete("Hoje", "Tombo", {**j, "nota": 7.0}, "o") == "Hoje vale ir ao Tombo, das 6h às 9h"
+    assert texto.manchete("Hoje", "Praia da Costa", {**j, "nota": 7.0}, "a") == "Hoje vale ir à Praia da Costa, das 6h às 9h"
+    assert texto.manchete("Hoje", "Buraco", {**j, "nota": 3.0}, "o") == "Hoje está fraco; o menos ruim é o Buraco, das 6h às 9h"
+
+
+def test_descreve_a_praia_pelo_que_a_conta_achou():
+    dirs = list(range(0, 360, 10))
+    aberta = [1.0 if 60 <= d <= 180 else 0.2 for d in dirs]
+    s, c = texto.descreve(110, dirs, aberta)
+    assert "virada para leste" in s and "de nordeste a sul" in s and "o de oeste" in s and c.startswith("Praia aberta")
+    s, c = texto.descreve(175, dirs, [0.5 if 170 <= d <= 190 else 0.1 for d in dirs])
+    assert "a ondulação de sul" in s and c.startswith("Praia abrigada")
+
+
 def test_nascer_e_por_do_sol_em_guarapari():
     n, p = nasce_poe(date(2026, 12, 23), -20.75, -40.55)
     assert n.astimezone(LOCAL).strftime("%H:%M") in ("04:58", "04:59", "05:00")

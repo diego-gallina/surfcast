@@ -7,9 +7,10 @@ import pytest
 
 from surfcast import fontes
 from surfcast.fontes import LOCAL, FonteFora
-from surfcast.gerar import DIAS, confere, janela, le, monta, percentil, resumo_historico
+from surfcast.gerar import DIAS, POR_DIA, cameras, confere, janela, le, monta, percentil, pontos_de_busca, resumo_historico
 
 AGORA = datetime(2026, 7, 10, 5, 7, tzinfo=LOCAL)
+PRAIAS, REGIOES = le("praias.json")["praias"], le("praias.json")["regioes"]
 H = [(AGORA.replace(hour=0, minute=0) + timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M") for i in range(24 * (DIAS + 1))]
 
 
@@ -17,40 +18,72 @@ def mar(h=1.2, t=9.5, d=160.0):
     n = len(H)
     p = {"lat": -20.6, "lon": -40.4, "total": [h] * n, "periodo": [t * 1.1] * n, "dir": [d] * n,
          "trens": [{"h": [h] * n, "t": [t] * n, "dir": [d] * n}, {"h": [None] * n, "t": [None] * n, "dir": [None] * n}, {"h": [0.0] * n, "t": [0.0] * n, "dir": [0.0] * n}]}
-    return {"horas": H, "pontos": [p, p, p], "rodada": "2026-07-09T21:00-03:00", "obtido_em": AGORA.isoformat()}
+    return {"horas": H, "pontos": [p] * len(pontos_de_busca()[0]), "rodada": "2026-07-09T21:00-03:00", "obtido_em": AGORA.isoformat()}
 
 
 def ar(kmh=10.0, d=300.0):
     n = len(H)
     p = {"kmh": [kmh] * n, "dir": [d] * n, "rajada": [None] * n, "ar": [24.0] * n, "chuva": [0.0] * n, "desacordo": [1.0] * n}
-    return {"fonte": "teste", "horas": H, "pontos": [p] * 5}
+    return {"fonte": "teste", "horas": H, "pontos": [p] * len(PRAIAS)}
 
 
 def test_previsao_completa_e_serializavel():
     p = json.loads(json.dumps(monta(AGORA, mar(), ar())))
-    assert len(p["horas"]) == 24 * DIAS == len(p["mare"]["nivel"])
-    assert [x["id"] for x in p["praias"]] == ["castelhanos", "ubu", "meaipe", "setiba", "ule"]
+    n = POR_DIA * DIAS
+    assert [x["id"] for x in p["praias"]] == [x["id"] for x in PRAIAS] and len(PRAIAS) > 30
     for x in p["praias"]:
         for c in ("hb", "tp", "tpd", "dir", "nota", "vento", "kmh", "vdir", "entra", "teto"):
-            assert len(x[c]) == 24 * DIAS, c
-        assert all(j and 0 <= j["nota"] <= 10 and 5 <= j["ini"] <= j["pico"] <= j["fim"] <= 18 for j in x["dias"])
-    assert p["dias"][0]["manchete"].startswith("{quando} ") and p["dias"][0]["melhor"]
-    assert p["dias"][0]["confianca"] == "alta" and p["dias"][6]["confianca"] == "baixa"
+            assert len(x[c]) == n, c
+        assert all(j and 0 <= j["nota"] <= 10 and p["primeira"] <= j["ini"] <= j["pico"] <= j["fim"] <= p["ultima"] for j in x["dias"])
+        assert len(p["mares"][x["mare_de"]]["nivel"]) == n and x["no"] < len(p["nos"])
     assert set(resumo_historico(p)["praias"]) == {x["id"] for x in p["praias"]}
+
+
+def test_melhor_de_cada_regiao_e_de_cada_estado():
+    p = monta(AGORA, mar(), ar())
+    nota = {x["id"]: x["dias"][0]["nota"] for x in p["praias"]}
+    for g in p["regioes"]:
+        dela = [x["id"] for x in p["praias"] if x["regiao"] == g["id"]]
+        assert g["dias"][0]["melhor"] in dela and nota[g["dias"][0]["melhor"]] == max(nota[i] for i in dela)
+        assert g["dias"][0]["manchete"].startswith("{quando} ")
+        assert g["dias"][0]["confianca"] == "alta" and g["dias"][6]["confianca"] == "baixa"
+    assert set(p["estados"]) == {"ES", "SP"}
+    uf = {x["id"]: next(g["uf"] for g in REGIOES if g["id"] == x["regiao"]) for x in PRAIAS}
+    assert all(uf[d["melhor"]] == e for e, dias in p["estados"].items() for d in dias)
+
+
+def test_configuracao_das_praias():
+    ids, regioes = [x["id"] for x in PRAIAS], {g["id"] for g in REGIOES}
+    assert len(set(ids)) == len(ids) and {x["regiao"] for x in PRAIAS} == regioes
+    alc = le("alcance.json")["praias"]
+    for x in PRAIAS:
+        assert set(x["artigo"]) <= {"a", "o"} and alc[x["id"]]["prof_ponto"] > 6, x["id"]
+        assert abs(alc[x["id"]]["lat"] - x["centro"][0]) < .02 and abs(alc[x["id"]]["lon"] - x["centro"][1]) < .02
+        c = x.get("camera")
+        assert c is None or c["dono"] and c["url"].startswith("https://") and {"link": True, "windy": "id" in c, "youtube": len(c.get("video", "")) == 11 and c.get("canal", "").startswith("UC")}[c["tipo"]]
+
+
+def test_camera_que_saiu_do_ar_vira_a_do_canal(monkeypatch):
+    p = {"praias": [{"nome": "A", "camera": {"tipo": "youtube", "video": v, "canal": "UCx"}} for v in ("morto", "vivo", "duvida")] + [{"nome": "B", "camera": None}]}
+    monkeypatch.setattr(fontes, "video_no_ar", lambda v: {"morto": False, "vivo": True, "duvida": None}[v])
+    cameras(p)
+    assert ["video" in (x["camera"] or {}) for x in p["praias"]] == [False, True, True, False]
+    assert p["praias"][0]["camera"]["canal"] == "UCx"
 
 
 def test_sem_vento_sai_onda_mas_nao_sai_nota():
     v = ar()
-    v["pontos"] = [{**v["pontos"][0], "kmh": [None] * len(H), "dir": [None] * len(H)}] * 5
+    v["pontos"] = [{**v["pontos"][0], "kmh": [None] * len(H), "dir": [None] * len(H)}] * len(PRAIAS)
     p = monta(AGORA, mar(), v)
     assert p["praias"][0]["hb"][10] > 0 and p["praias"][0]["nota"][10] is None
-    assert p["dias"][0]["melhor"] is None and "sem previsão" in p["dias"][0]["manchete"]
+    d = p["regioes"][0]["dias"][0]
+    assert d["melhor"] is None and "sem previsão" in d["manchete"]
 
 
 def test_previsao_quebrada_nao_passa():
     confere(monta(AGORA, mar(), ar()))
     v = ar()
-    v["pontos"] = [{**v["pontos"][0], "kmh": [None] * len(H)}] * 5
+    v["pontos"] = [{**v["pontos"][0], "kmh": [None] * len(H)}] * len(PRAIAS)
     with pytest.raises(ValueError, match="nota faltando"):
         confere(monta(AGORA, mar(), v))
     with pytest.raises(ValueError, match="fora do possível"):

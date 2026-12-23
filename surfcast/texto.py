@@ -72,16 +72,34 @@ def da_praia(j: dict) -> str:
     return f"{p1} {maiuscula(EFEITO[j['vento']])} ({rumo(j['vdir'])}, {round(j['kmh'])} km/h) e {mare}."
 
 
-def manchete(quando: str, praia: str, j: dict | None) -> str:
+# como cada nome pede: "em Ubu, a Ubu", "na Riviera, à Riviera", "no Tombo, ao Tombo"
+LIGA = {"": ("em", "a", ""), "a": ("na", "à", "a "), "o": ("no", "ao", "o ")}
+
+
+def manchete(quando: str, praia: str, j: dict | None, artigo: str = "") -> str:
+    em, para, o = LIGA[artigo]
     if j is None or j["nota"] < 2:
         return f"{quando} não tem onda"
     h = horario(j["ini"], j["fim"])
     if j["nota"] < 4:
-        return f"{quando} está fraco; o menos ruim é {praia}, {h}"
+        return f"{quando} está fraco; o menos ruim é {o}{praia}, {h}"
     if j["nota"] < 6:
-        return f"{quando} dá para brincar em {praia}, {h}"
+        return f"{quando} dá para brincar {em} {praia}, {h}"
     if j["nota"] < 7.5:
-        return f"{quando} vale ir a {praia}, {h}"
+        return f"{quando} vale ir {para} {praia}, {h}"
     if j["nota"] < 9:
-        return f"{quando} está muito bom em {praia}, {h}"
-    return f"{quando} é dia clássico em {praia}, {h}"
+        return f"{quando} está muito bom {em} {praia}, {h}"
+    return f"{quando} é dia clássico {em} {praia}, {h}"
+
+
+def descreve(olha: float, direcoes: list[float], media: list[float]) -> tuple[str, str]:
+    """(como é a praia, quanto confiar), a partir do que a conta de raios achou."""
+    topo = max(media)
+    boas = [d for d, v in zip(direcoes, media) if v >= 0.85 * topo]
+    # percorre o arco bom sem se perder na volta do norte
+    boas.sort(key=lambda d: (d - olha + 180) % 360)
+    de, ate = rumo(boas[0]), rumo(boas[-1])
+    arco = f"a ondulação de {de}" if de == ate else f"ondulação de {de} a {ate}"
+    sobre = f"Praia virada para {rumo(olha)}. Recebe melhor {arco}. Vento de terra aqui é o de {rumo(olha + 180)}."
+    certeza = "Praia aberta: aqui a conta costuma ser mais segura." if topo >= 0.85 else "Praia abrigada: a onda contorna pontas e ilhas para entrar, e o tamanho pode errar mais."
+    return sobre, certeza

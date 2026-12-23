@@ -61,7 +61,8 @@ def test_alcance_faz_sentido_no_mapa():
     for nome, p in DADOS["praias"].items():
         assert all(0 <= v <= 1.15 for linha in p["tabela"] for v in linha), nome
         assert alcance(nome)(8, p["olha"] + 180) < 0.45, f"{nome}: onda vindo de terra"
-        assert alcance(nome)(8, p["olha"]) > 0.5, f"{nome}: onda de frente"
+        # nas enseadas mais fechadas (Praia do Morro, Pernambuco) chega menos da metade, mesmo de frente
+        assert alcance(nome)(8, p["olha"]) > (0.55 if max(p["tabela"][2]) > 0.8 else 0.3), f"{nome}: onda de frente"
     # leste entra direto em D'Ulé e contorna a ponta para chegar a Meaípe
     assert alcance("ule")(8, 90) > 1.7 * alcance("meaipe")(8, 90)
     # swell de sul favorece Castelhanos

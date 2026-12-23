@@ -1,9 +1,13 @@
 """Maré por soma de componentes harmônicas.
 
-As constantes (amplitude e fase de cada componente) ficam em dados/mare_ubu.json e foram
-ajustadas por ferramentas/ajusta_mare.py à tábua oficial da Marinha para o Terminal da
-Ponta do Ubu (Anchieta). Com elas o nível sai para qualquer minuto de qualquer ano, sem
-depender de API nem de baixar a tábua do ano seguinte.
+As constantes (amplitude e fase de cada componente) ficam em dados/mares/ e foram ajustadas por
+ferramentas/ajusta_mare.py às tábuas oficiais da Marinha para Barra do Riacho, Tubarão, Ubu e
+Santos. Com elas o nível sai para qualquer minuto de qualquer ano, sem depender de API nem de
+baixar a tábua do ano seguinte.
+
+Longe de um porto com tábua, a maré é a do porto mais próximo com um fator de amplitude e um
+atraso, medidos entre os dois lugares no modelo de nível do mar (SMOC). No extremo norte do ES ela
+é quase o dobro da de Aracruz.
 
 As alturas são sobre o nível de redução, o mesmo "zero" da tábua da Marinha.
 """
@@ -96,21 +100,21 @@ def argumento(nome: str, t: datetime) -> tuple[float, float]:
 
 
 class Mare:
-    def __init__(self, constantes: dict):
-        self.medio = constantes["nivel_medio"]
+    def __init__(self, constantes: dict, fator: float = 1.0, atraso_min: float = 0.0):
+        self.medio, self.fator, self.atraso = constantes["nivel_medio"], fator, timedelta(minutes=atraso_min)
         self.partes = [(n, c["amplitude"], math.radians(c["fase"])) for n, c in constantes["componentes"].items()]
 
     @classmethod
-    def carrega(cls, arquivo: Path) -> "Mare":
-        return cls(json.loads(Path(arquivo).read_text(encoding="utf-8")))
+    def carrega(cls, arquivo: Path, fator: float = 1.0, atraso_min: float = 0.0) -> "Mare":
+        return cls(json.loads(Path(arquivo).read_text(encoding="utf-8")), fator, atraso_min)
 
     def nivel(self, t: datetime) -> float:
         """Altura em metros sobre o nível de redução."""
-        z = self.medio
+        z, t = self.medio, t - self.atraso
         for nome, amp, fase in self.partes:
             f, v = argumento(nome, t)
             z += f * amp * math.cos(v - fase)
-        return z
+        return z * self.fator
 
     def extremos(self, ini: datetime, fim: datetime) -> list[dict]:
         """Preamares e baixa-mares entre dois instantes, com o horário ao minuto."""

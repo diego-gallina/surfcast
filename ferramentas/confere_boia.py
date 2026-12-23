@@ -1,11 +1,12 @@
 """Refaz as provas de precisão que o site mostra, contra a boia ES-1 do SiMCosta (Linhares, 20 m).
 
-Uso: python ferramentas/confere_boia.py        (leva cerca de um minuto)
+Uso: python ferramentas/confere_boia.py [ondas] [vento] [nota]   (sem nada, faz as três)
 
 Ondas: altura do MFWAM contra a medida, de ago/2023 a mar/2024, quando o sensor funcionou.
 Período: a estimativa do período de pico de surfcast/onda.py contra o medido.
 Vento: cada modelo e a média usada no site contra o anemômetro, em 2026.
-Nota: como ela se distribui com as ondas do arquivo e o vento medido de 2023 a 2026.
+Nota: como ela se distribui em cada praia do ES com as ondas do arquivo e o vento medido de 2023 a
+2026. O vento é o da boia para todas, então longe de Linhares isto é só uma ordem de grandeza.
 
 O arquivo dos modelos junta as primeiras horas de cada rodada. Ou seja: isto mede a qualidade do
 dado de entrada, não o acerto com vários dias de antecedência.
@@ -21,6 +22,8 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
+sys.path.insert(0, str(RAIZ / "ferramentas"))
+from clima import arquivo  # noqa: E402
 from surfcast.fontes import MARINHA, MODELOS_VENTO, TRENS, FonteFora, busca  # noqa: E402
 from surfcast.nota import avalia  # noqa: E402
 from surfcast.onda import Alcance, na_praia, periodos_de_pico  # noqa: E402
@@ -98,30 +101,30 @@ def vento():
 def nota():
     print("NOTA, ondas do arquivo com vento medido, das 5h às 17h")
     b = boia("Avg_Wnd_Sp,Avg_Wnd_Dir_N", datetime(2023, 8, 24, tzinfo=UTC), datetime.now(UTC) - timedelta(days=3))
-    cfg = json.loads((RAIZ / "dados/praias.json").read_text(encoding="utf-8"))["praias"]
+    cfg = json.loads((RAIZ / "dados/praias.json").read_text(encoding="utf-8"))
     alc = json.loads((RAIZ / "dados/alcance.json").read_text(encoding="utf-8"))
-    campos = ["wave_period"] + [f"{t}_{c}" for t in TRENS for c in ("height", "period", "direction")]
-    arq = {}
-    for lat, lon in {tuple(p["ponto_modelo"]) for p in cfg}:
-        arq[(lat, lon)] = busca(MARINHA, {"latitude": lat, "longitude": lon, "hourly": ",".join(campos), "models": "meteofrance_wave", "cell_selection": "nearest", "start_date": "2023-08-24", "end_date": (datetime.now() - timedelta(days=3)).date().isoformat(), "timezone": "UTC"})["hourly"]
-    for p in cfg:
-        a, h = alc["praias"][p["id"]], arq[tuple(p["ponto_modelo"])]
-        al, dia = Alcance(alc["periodos"], a["tabela"]), defaultdict(list)
-        for i, t in enumerate(h["time"]):
-            t = datetime.fromisoformat(t)
-            r, loc = b.get(t), t - timedelta(hours=3)
-            if not 5 <= loc.hour <= 17 or not r or not r.get("Avg_Wnd_Sp") or not r.get("Avg_Wnd_Dir_N"):
-                continue
+    es = {g["id"] for g in cfg["regioes"] if g["uf"] == "ES"}
+    ventos = {}
+    for t, r in b.items():
+        if r.get("Avg_Wnd_Sp") and r.get("Avg_Wnd_Dir_N"):
             uv = [(s * math.sin(math.radians(d)), s * math.cos(math.radians(d))) for s, d in zip(r["Avg_Wnd_Sp"], r["Avg_Wnd_Dir_N"])]
             u, v = st.mean(x[0] for x in uv), st.mean(x[1] for x in uv)
+            ventos[t - timedelta(hours=3)] = math.hypot(u, v) * 3.6, math.degrees(math.atan2(u, v)) % 360  # hora de Brasília
+    for p in (p for p in cfg["praias"] if p["regiao"] in es):
+        a = alc["praias"][p["id"]]
+        h, al, dia = arquivo(a["ponto"], 2022), Alcance(alc["periodos"], a["tabela"]), defaultdict(list)
+        for i, t in enumerate(h["time"]):
+            t = datetime.fromisoformat(t)
+            if not 5 <= t.hour <= 17 or t not in ventos:
+                continue
             o = na_praia([{"h": h[f"{x}_height"][i], "t": h[f"{x}_period"][i], "dir": h[f"{x}_direction"][i]} for x in TRENS], h["wave_period"][i], al, a["prof_ponto"], p.get("fator", 1))
-            dia[loc.date()].append(avalia(o["hb"], o["tp"], math.hypot(u, v) * 3.6, math.degrees(math.atan2(u, v)) % 360, a["olha"], None)["nota"])
+            dia[t.date()].append(avalia(o["hb"], o["tp"], *ventos[t], a["olha"], None)["nota"])
         m = [max(v) for v in dia.values() if len(v) >= 8]
-        print(f"  {p['nome']:12} {len(m)} dias; melhor hora do dia: bom ou mais em {100 * sum(x >= 6 for x in m) / len(m):.0f}%, muito bom ou mais em {100 * sum(x >= 7.5 for x in m) / len(m):.0f}%, clássico em {100 * sum(x >= 9 for x in m) / len(m):.1f}%")
+        print(f"  {p['nome']:18} {len(m)} dias; melhor hora do dia: bom ou mais em {100 * sum(x >= 6 for x in m) / len(m):.0f}%, muito bom ou mais em {100 * sum(x >= 7.5 for x in m) / len(m):.0f}%, clássico em {100 * sum(x >= 9 for x in m) / len(m):.1f}%")
 
 
 if __name__ == "__main__":
-    for prova in (ondas, vento, nota):
+    for prova in [f for f in (ondas, vento, nota) if len(sys.argv) < 2 or f.__name__ in sys.argv[1:]]:
         try:
             prova()
         except FonteFora as e:

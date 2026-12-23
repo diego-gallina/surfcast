@@ -19,7 +19,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-LOCAL = timezone(timedelta(hours=-3))  # o ES não tem horário de verão desde 2019
+LOCAL = timezone(timedelta(hours=-3))  # sem horário de verão desde 2019
 MARINHA = "https://marine-api.open-meteo.com/v1/marine"
 TEMPO = "https://api.open-meteo.com/v1/forecast"
 NORUEGA = "https://api.met.no/weatherapi/locationforecast/2.0/compact"
@@ -164,6 +164,22 @@ def vento_noruega(pontos, dias: int) -> dict:
         fora["pontos"].append(p)
         time.sleep(0.3)
     return fora
+
+
+def video_no_ar(video: str) -> bool | None:
+    """O YouTube ainda mostra este vídeo dentro de outros sites? None quando não deu para saber.
+
+    Transmissão ao vivo troca de endereço quando a câmera reinicia; aí o site passa a abrir a
+    transmissão atual do canal.
+    """
+    u = "https://www.youtube.com/oembed?" + urllib.parse.urlencode({"url": f"https://www.youtube.com/watch?v={video}", "format": "json"})
+    try:
+        with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": AGENTE}), timeout=15) as r:
+            return bool(json.load(r).get("title"))
+    except urllib.error.HTTPError as e:
+        return False if e.code in (400, 401, 403, 404) else None
+    except (OSError, ValueError):
+        return None
 
 
 def com_memoria(nome: str, funcoes: list, pasta: Path, agora: datetime, max_dias: float = 4) -> tuple[dict, list[str]]:
