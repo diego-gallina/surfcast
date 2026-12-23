@@ -23,12 +23,16 @@ export function temMapa() {
 // a linha da areia, sem o fechamento do polígono por dentro da terra
 const beira = costa => ({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: costa.geometry.coordinates.map(([anel], i) => costa.properties.abertas.includes(i) ? anel.slice(0, -3) : anel) } });
 
-function estilo(c, base) {
+function estilo(c, base, praias) {
   const z = (...p) => ['interpolate', ['linear'], ['zoom'], ...p], via = (id, classes, cor, larg, minzoom) => ({ id, type: 'line', source: 'ruas', 'source-layer': 'transportation', minzoom, filter: ['all', ['in', 'class', ...classes], ['!=', 'brunnel', 'tunnel']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': cor, 'line-width': larg } });
-  const nome = (id, filtro, tam, extra = {}, tinta = {}) => ({ id, type: 'symbol', source: 'ruas', 'source-layer': 'place', filter: filtro, layout: { 'text-field': NOME, 'text-font': FONTE, 'text-size': tam, 'text-max-width': 8, 'text-padding': 6, 'text-variable-anchor': ['right', 'bottom-right', 'top-right', 'bottom'], 'text-radial-offset': 1.25, ...extra }, paint: { 'text-color': c.nome, 'text-halo-color': c.terra, 'text-halo-width': 1.6, ...tinta } });
+  const nome = (id, filtro, tam, extra = {}, tinta = {}) => ({ id, type: 'symbol', source: 'ruas', 'source-layer': 'place', filter: filtro, layout: { 'text-field': NOME, 'text-font': FONTE, 'text-size': tam, 'text-max-width': 8, 'text-padding': 6, 'text-variable-anchor': ['right', 'bottom-right', 'top-right', 'bottom'], 'text-radial-offset': 1.6, ...extra }, paint: { 'text-color': c.nome, 'text-halo-color': c.terra, 'text-halo-width': 1.6, ...tinta } });
   return {
     version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sources: {
+      pinos: { type: 'geojson', data: { type: 'FeatureCollection', features: praias.map(p => ({
+        type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
+        properties: { largura: 'M'.repeat(Math.ceil((48 + 7.5 * p.nome.length) / 14)) }
+      })) } },
       ruas: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
       costa: { type: 'geojson', data: base.costa }, beira: { type: 'geojson', data: beira(base.costa) }, longe: { type: 'geojson', data: base.longe },
       satelite: { type: 'raster', tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'], tileSize: 256, maxzoom: 14, attribution: '<a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> por EOX (contém dados Copernicus Sentinel modificados de 2016 e 2017)' },
@@ -53,6 +57,13 @@ function estilo(c, base) {
       nome('bairro', ['in', 'class', 'village', 'suburb', 'hamlet', 'neighbourhood', 'quarter'], z(10, 11, 15, 14), {}, { 'text-opacity': .85 }),
       nome('cidade-nome', ['==', 'class', 'town'], z(7, 11, 12, 15)), nome('capital', ['==', 'class', 'city'], z(5, 11.5, 11, 18), { 'text-font': FORTE }),
       nome('estado', ['==', 'class', 'state'], z(5, 11, 8, 14), { 'text-font': FORTE, 'text-transform': 'uppercase', 'text-letter-spacing': .12 }, { 'text-opacity': .5 }),
+      // A última camada de símbolos tem prioridade na colisão. Reserva o retângulo
+      // dos botões HTML, inclusive quando vários pinos se encostam em Vitória.
+      { id: 'espaco-pinos', type: 'symbol', source: 'pinos', layout: {
+        'text-field': ['get', 'largura'], 'text-font': FONTE, 'text-size': 17,
+        'text-max-width': 20, 'text-padding': 11, 'text-offset': [0,-1.25],
+        'text-allow-overlap': true, 'text-ignore-placement': false
+      }, paint: { 'text-color': 'rgba(0,0,0,0.001)' } },
     ],
   };
 }
@@ -131,7 +142,7 @@ void main(){
   float linha = l * peso * smoothstep(.4, 2.5, v.b);
   float marca = max(s, halo * .55) * seta;
   vec3 tinta = mix(fundo, flecha, s);
-  float agua = so_linha > .5 ? 0. : peso;
+  float agua = so_linha > .5 ? 0. : (ampla > .5 ? v.a : peso);
   float alfa = mix(agua, 1., linha);
   vec3 rgb = mix(c * agua, espuma, linha);
   cor = vec4(mix(rgb, tinta, marca), mix(alfa, 1., marca)) * opaco;
@@ -205,7 +216,7 @@ class Ondas {
     const t = this.calmo.matches ? 0 : (performance.now() - this.t0) / 1000;
     const nivel = alvo => { const l = Math.log2(alvo / .01), n = Math.floor(l), f = l - n; return [.01 * 2 ** n, .01 * 2 ** (n + 1), Math.min(1, Math.max(0, (f - .3) / .4))]; };
     g.useProgram(this.p); g.activeTexture(g.TEXTURE0); g.uniform1i(u.campo, 0); g.uniformMatrix4fv(u.u_mundo, false, args.defaultProjectionData.mainMatrix);
-    for (const n of ['abismo', 'fundo', 'meio', 'raso', 'espuma', 'flecha']) g.uniform3f(u[n], ...c[n]);
+    for (const n of ['abismo', 'fundo', 'meio', 'raso', 'espuma', 'flecha']) g.uniform3f(u[n], ...(this.foto && n === 'flecha' ? [.69, .97, 1] : c[n] || c.fundo));
     g.uniform1f(u.tempo, t); g.uniform1f(u.so_linha, this.foto ? 1 : 0);
     g.uniform1f(u.kmpx, kmPx); g.uniform1f(u.celula, .01 * 2 ** Math.round(Math.log2(kmPx * (z < 7.6 ? 34 : 62) / .01)));
     g.uniform1f(u.risco, Math.min(1, Math.max(0, (z - 6.6) / 1.2))); // de longe, só as setas
@@ -226,7 +237,8 @@ class Ondas {
       if (!f.campo || f.caixa[0] > b.getEast() || f.caixa[2] < b.getWest() || f.caixa[1] > b.getNorth() || f.caixa[3] < b.getSouth()) continue;
       const ampla = f === larga, deperto = !ampla && f.pena < 5, op = ampla ? 1 : deperto ? abre : troca;
       g.uniform1f(u.ampla, ampla ? 1 : 0);
-      if (larga) g.uniform1f(u.risco, ampla ? .62 : 1); if (!op) continue;
+      if (larga) g.uniform1f(u.risco, ampla ? .52 : 1);
+      if (!op) continue;
       const kx = KM_LAT * Math.cos(f.origem[0] * Math.PI / 180); g.uniform1f(u.vazao, !deperto && fina ? abre : 0);
       if (fina) g.uniform4f(u.vaza, (fina.caixa[0] - f.origem[1]) * kx, (fina.caixa[1] - f.origem[0]) * KM_LAT, (fina.caixa[2] - f.origem[1]) * kx, (fina.caixa[3] - f.origem[0]) * KM_LAT);
       g.bindTexture(g.TEXTURE_2D, f.tex);
@@ -253,7 +265,7 @@ export class Mapa {
   // praias: [{id, nome, lat, lon}]; aoTocar(id) quando alguém escolhe um pino
   constructor(caixa, { base, regioes, praias, cores, espaco, aoTocar }) {
     this.praias = praias; this.cores = cores.css; this.espaco = espaco; this.base = base;
-    this.mapa = new gl.Map({ container: caixa, pixelRatio: Math.min(2, devicePixelRatio || 1), style: estilo(cores.css, base), bounds: [[-41.2, -21.35], [-39.4, -18.3]], maxBounds: LIMITES, minZoom: 5, maxZoom: 16.5, dragRotate: false, pitchWithRotate: false, touchPitch: false, renderWorldCopies: false, attributionControl: { compact: true }, locale: TEXTOS, fadeDuration: 180, scrollZoom: false });
+    this.mapa = new gl.Map({ container: caixa, pixelRatio: Math.min(2, devicePixelRatio || 1), style: estilo(cores.css, base, praias), bounds: [[-41.2, -21.35], [-39.4, -18.3]], maxBounds: LIMITES, minZoom: 5, maxZoom: 16.5, dragRotate: false, pitchWithRotate: false, touchPitch: false, renderWorldCopies: false, attributionControl: { compact: true }, locale: TEXTOS, fadeDuration: 180, scrollZoom: false });
     const m = this.mapa; m.touchZoomRotate.disableRotation(); m.keyboard.disableRotation();
     m.addControl(new gl.NavigationControl({ showCompass: false }), 'bottom-left');
     m.addControl(new gl.GeolocateControl({ positionOptions: { enableHighAccuracy: false }, fitBoundsOptions: { maxZoom: 11 } }), 'bottom-left');
@@ -279,7 +291,7 @@ export class Mapa {
   // sem os blocos de rua: o fundo vira mar e a terra vem da costa guardada aqui
   semRua() { const m = this.mapa; if (!m.getLayer('reserva')) return; m.setPaintProperty('chao', 'background-color', this.cores.fundo); m.setLayoutProperty('reserva', 'visibility', 'visible'); }
 
-  pinta(cores) { this.cores = cores.css; this.ondas.cores = cores.gl; this.rua = false; this.mapa.setStyle(estilo(cores.css, this.base), { diff: false }); }
+  pinta(cores) { this.cores = cores.css; this.ondas.cores = cores.gl; this.rua = false; this.mapa.setStyle(estilo(cores.css, this.base, this.praias), { diff: false }); }
 
   camada(foto) {
     this.foto = foto; this.ondas.foto = foto; const m = this.mapa;

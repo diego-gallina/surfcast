@@ -133,7 +133,7 @@ npm install && npx wrangler dev
 - Praia abrigada erra mais que praia aberta. Meaípe, Praia do Morro, Camburi, Pernambuco e Santos são as mais incertas.
 - Na Baixada Santista nada foi conferido com boia, e a régua da nota é a do ES. Trate como estimativa.
 - "Setiba" aqui é o **Setibão**: a enseada central de Setiba é cercada de pedras e quase não tem onda.
-- O Open-Meteo gratuito é só pra uso não comercial. Com anúncio ou assinatura, precisa do plano pago. O satélite da EOX tem a mesma regra pro servidor de imagens.
+- O Open-Meteo gratuito é só pra uso não comercial. Com anúncio ou assinatura, precisa do plano pago. A [FAQ da EOX](https://cloudless.eox.at/documentation/faq) permite uso comercial da camada de 2016 com crédito e tráfego razoável. Confirme o endpoint antes de monetizar, pois o portal antigo tem termos diferentes.
 - Não use pra navegar.
 
 ## Créditos

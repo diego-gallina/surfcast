@@ -40,7 +40,7 @@ function trensDaHora(p, i) {
 
 function montaMapa(base, regioes) {
   if (!temMapa()) { document.querySelector('.mapa').classList.add('sem'); return; }
-  const espaco = () => innerWidth >= 900 ? { top: 92, bottom: 46, left: 130, right: document.querySelector('.fala').offsetWidth + 90 } : { top: 96, bottom: 40, left: 66, right: 62 };
+  const espaco = () => innerWidth >= 900 ? { top: 92, bottom: 46, left: 90, right: document.querySelector('.fala').offsetWidth + 150 } : { top: 96, bottom: 50, left: 54, right: 88 };
   mapa = new Mapa($('mapa'), { base, regioes, praias: P.praias, cores: cores(), espaco, aoTocar: id => muda({ praia: id }) });
   poe(document.querySelector('.ir'), ...Object.keys(P.estados).map(uf => botao({ 'data-uf': uf, 'aria-label': `Ver o litoral ${ESTADO[uf]}` }, () => mapa.voa(P.praias.filter(p => regiao(p.regiao).uf === uf), { maxZoom: 9.5 }), uf)));
   const chao = foto => { mapa.camada(foto); poe(document.querySelector('.chao'), ...[['Mapa', false], ['Satélite', true]].map(([n, f]) => botao({ 'data-k': n, 'aria-pressed': f === foto }, () => chao(f), n))); };
@@ -380,7 +380,7 @@ async function começa() {
   // A leitura da praia não espera pelos arquivos de mapa no 4G.
   let e;
   try {
-    const [mod, ...dados] = await Promise.all([import('./mapa.js'),
+    const [mod, ...dados] = await Promise.all([import('./mapa.js?v=mar2'),
       ...['costa', 'longe', 'regioes'].map(n => pega(`dados/mapa/${n}.json`)),
       P.largo ? pega('dados/mapa/largo.json').catch(() => null) : null]);
     ({ Mapa, temMapa } = mod); e = dados;
