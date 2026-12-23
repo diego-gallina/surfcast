@@ -301,3 +301,95 @@ footer p + p { margin-top: 10px }
   .fala #frase { font-size:15px }
   .mapa { height:55svh; min-height:390px }
 }
+
+/* Luz e paleta são escolhas independentes. */
+.tema #neon { gap:5px; padding-inline:10px; font-weight:800 }
+#neon::before { content:""; width:15px; height:15px; border-radius:50%; background:linear-gradient(125deg,#ff339e 33%,#4460ff 33% 66%,#11e9a4 66%) }
+#conta { max-width:155px; overflow:hidden; padding:0 13px }
+#conta span { text-overflow:ellipsis; overflow:hidden }
+#conta:has(.rosto) { padding-left:5px }
+@media(max-width:599px) {
+  .barra { column-gap:6px; padding-inline:10px }
+  .marca { font-size:clamp(16px,4.9vw,23px); gap:6px }
+  .marca img { width:28px; height:28px }
+  .tema button { padding-inline:6px; min-width:36px }
+  .tema #neon { padding-inline:7px; font-size:13px }
+  #conta { padding-inline:10px; font-size:14px }
+  #conta:has(.rosto) { padding:4px }
+  #conta .rosto + span { display:none }
+  #regioes { margin-inline:-10px; padding-inline:10px }
+}
+@media(max-width:375px) {
+  .marca img { display:none }
+  .tema #neon::before { display:none }
+}
+:root[data-paleta="neon"] {
+  --papel:#fff9fe; --claro:#f0efff; --cartao:#ffffff; --tinta:#171440; --tinta2:#514c78; --linha:#d6d1f8;
+  --mar-raso:#8dffe1; --mar-meio:#4be4fc; --mar-fundo:#56b5ff; --mar-abismo:#5145e8;
+  --terra:#f5e7fc; --areia:#ffbfdc; --beira:#ec74b6; --mata:#caf5ea; --cidade:#e7d7ff; --rua:#fff; --rodovia:#f496ce; --nome:#473275;
+  --sol:#ff61b7; --sobre-sol:#240634; --faixa:#bbffe7; --sobre-faixa:#102946; --banda:#efe8ff;
+  --acao:#3d36c8; --sobre-acao:#fff; --forte:#bc0065; --swell:#26248f; --vento:#cb006a; --mare:#2857d7; --janela:#defbf4;
+  --n0:#e0e1f3; --n1:#6ccffc; --n2:#ffd96c; --n3:#40f0ad; --n4:#007957; --n5:#8733d3;
+  --t0:#37355b; --t1:#15143e; --t2:#291838; --t3:#102b35; --t4:#fff; --t5:#fff;
+  --sombra:0 3px 12px #3826942e,0 0 0 1px #38269415;
+  --rosa:#c60069; --brilho:#ff41ae44; --reflexo:#29ffd9; --aura:#b1ffec; --luz:#ffd3ef;
+}
+:root[data-paleta="neon"][data-theme="dark"] {
+  --papel:#09091f; --claro:#11112c; --cartao:#181735; --tinta:#f6f4ff; --tinta2:#c0bce3; --linha:#414072;
+  --mar-raso:#0c8f8c; --mar-meio:#1257aa; --mar-fundo:#202c84; --mar-abismo:#100c39;
+  --terra:#1d143b; --areia:#ec63a6; --beira:#fc6fce; --mata:#123739; --cidade:#322354; --rua:#4b3b7a; --rodovia:#95589c; --nome:#e3cef9;
+  --sol:#ff66bc; --sobre-sol:#210a32; --faixa:#102f38; --sobre-faixa:#8bffdd; --banda:#191634;
+  --acao:#58ebff; --sobre-acao:#071b2e; --forte:#ff75ba; --swell:#65fff0; --vento:#ff74c3; --mare:#70aaff; --janela:#203d55;
+  --n0:#42435c; --n1:#59c6ff; --n2:#ffdb68; --n3:#4af8ae; --n4:#00805c; --n5:#d094ff;
+  --t0:#fff; --t5:#200c40; --sombra:0 2px 12px #050520aa,0 0 0 1px #9589ff66;
+  --rosa:#ff73c5; --brilho:#ff41ae55; --aura:#073642; --luz:#40143c;
+}
+[data-paleta="neon"] .barra, [data-paleta="neon"] .fala {
+  background:radial-gradient(ellipse at 100% 0%,var(--aura),transparent 48%),linear-gradient(125deg,var(--luz),var(--papel) 42%,var(--papel));
+}
+[data-paleta="neon"] .barra::after { content:""; position:absolute; inset:auto 0 0; height:2px; background:linear-gradient(90deg,#ff409c,#6254ff,#25afff,#13f8a8) }
+[data-paleta="neon"] .marca img { filter:hue-rotate(-63deg) saturate(1.55); box-shadow:0 0 14px var(--brilho) }
+[data-paleta="neon"] .fala h1 span { color:var(--rosa); text-shadow:0 0 16px var(--brilho) }
+[data-paleta="neon"] #neon, [data-paleta="neon"] #atalhos [aria-pressed=true] { background:var(--reflexo); color:#071332; box-shadow:0 0 14px #18e2bb55 }
+[data-paleta="neon"] #regioes button[aria-pressed=true],
+[data-paleta="neon"] .pino[aria-pressed=true] { background:var(--sol); color:var(--sobre-sol); box-shadow:0 0 0 2px var(--cartao),0 0 16px var(--brilho) }
+[data-paleta="neon"] .destaque { background:linear-gradient(110deg,var(--faixa),var(--claro)); color:var(--tinta) }
+[data-paleta="neon"] .botao { box-shadow:0 4px 18px #347bfc38 }
+@media(min-width:900px) {
+  [data-paleta="neon"] .fala { box-shadow:0 0 0 1px #998aff80,0 12px 40px #10134644,0 0 24px #1fe8c73b }
+}
+
+/* Perfil */
+.rosto { width:34px; height:34px; flex:none; display:grid; place-items:center; border-radius:50%; overflow:hidden; background:var(--claro); color:var(--tinta); font-style:normal; font-weight:800 }
+.rosto img { display:block; width:100%; height:100%; object-fit:cover }
+.rosto.desenho, .relato > .rosto.desenho { background-image:url("avatares.webp"); background-size:500% 200%; background-repeat:no-repeat }
+dialog h2 { overflow-wrap:anywhere; padding-right:20px }
+dialog:has(.perfil) h2 { margin-bottom:4px }
+.contagem { font-size:15px; color:var(--tinta2) }
+.perfil { gap:18px; margin-top:20px }
+.perfil-foto { display:flex; gap:16px; align-items:center }
+.previa .rosto { width:72px; height:72px; font-size:28px; box-shadow:0 0 0 3px var(--cartao),0 0 0 5px var(--acao) }
+.previa { padding:5px; flex:none }
+.envio { display:flex; gap:4px 12px; align-items:center; flex-wrap:wrap }
+.perfil-foto small { display:block; margin-top:4px }
+.desenhos { display:grid; grid-template-columns:repeat(5,1fr); gap:10px 8px; justify-items:center }
+.desenhos button { background:transparent; padding:3px; border:2px solid transparent; border-radius:50%; width:min(100%,62px); aspect-ratio:1 }
+.desenhos .rosto { width:100%; height:100% }
+.desenhos button[aria-pressed=true] { border-color:var(--acao); box-shadow:0 0 0 2px var(--claro) }
+.desenhos button:hover { border-color:var(--tinta2) }
+.perfil label { gap:8px }
+.perfil .linha-botoes { margin:0; gap:12px; align-items:center }
+.perfil .botao { flex:1; justify-content:center }
+.perfil .botao:disabled { opacity:.6 }
+.perfil .linha-botoes .simples { min-height:48px; padding-inline:26px }
+.rodape-conta { border-top:1px solid var(--linha); margin-top:22px; padding-top:12px }
+.excluir,.tirar { padding:0; min-height:40px; border:0; background:none; color:var(--tinta2); font-weight:650; font-size:14px; text-decoration:underline; text-underline-offset:4px }
+.excluir { color:#b42848 }
+[data-theme=dark] .excluir { color:#ff97b2 }
+@media(max-width:450px) {
+  dialog:has(.perfil) { padding:20px 16px 12px }
+  .perfil-foto { gap:10px }
+  .previa .rosto { width:60px; height:60px }
+  .envio .simples { padding-inline:12px; font-size:14px }
+  .desenhos { column-gap:3px }
+}

@@ -1,7 +1,7 @@
 import { Mar } from './mar.js';
 let Mapa, temMapa;
 import { $, ROTULOS, angulo, botao, calmo, classe, corpo, el, guarda, horario, icone, lembra, maiuscula, n1, poe, rapido, relogio, rotulo, rumo, seta, sv, tamanho } from './pecas.js';
-import { ligaConta } from './conta.js';
+import { ligaConta } from './conta.js?v=neon1';
 
 const LADO = { calmo: 'quase parado', terral: 'terral, alisa a onda', 'terral de lado': 'terral meio de lado', lateral: 'de lado', 'maral de lado': 'maral meio de lado', maral: 'maral, bagunça a onda' };
 const FAIXA_VENTO = { calmo: 'calmo', terral: 'terral', 'terral de lado': 'terral', lateral: 'de lado', 'maral de lado': 'maral', maral: 'maral' };
@@ -40,9 +40,13 @@ function trensDaHora(p, i) {
 
 function montaMapa(base, regioes) {
   if (!temMapa()) { document.querySelector('.mapa').classList.add('sem'); return; }
-  const espaco = () => innerWidth >= 900 ? { top: 92, bottom: 46, left: 90, right: document.querySelector('.fala').offsetWidth + 150 } : { top: 96, bottom: 50, left: 54, right: 88 };
+  const espaco = () => innerWidth >= 900 ? { top: 92, bottom: 46, left: 90, right: document.querySelector('.fala').offsetWidth + 150 } : { top: 86, bottom: 86, left: 78, right: 78 };
   mapa = new Mapa($('mapa'), { base, regioes, praias: P.praias, cores: cores(), espaco, aoTocar: id => muda({ praia: id }) });
-  poe(document.querySelector('.ir'), ...Object.keys(P.estados).map(uf => botao({ 'data-uf': uf, 'aria-label': `Ver o litoral ${ESTADO[uf]}` }, () => mapa.voa(P.praias.filter(p => regiao(p.regiao).uf === uf), { maxZoom: 9.5 }), uf)));
+  poe(document.querySelector('.ir'), ...Object.keys(P.estados).map(uf => botao({ 'data-uf': uf, 'aria-label': `Ver o litoral ${ESTADO[uf]}` }, () => {
+    const pontos = P.praias.filter(p => regiao(p.regiao).uf === uf);
+    if (regiao().uf !== uf) muda({ praia: P.estados[uf][estado.dia]?.melhor || pontos[0].id });
+    mapa.voa(pontos, { maxZoom: 9.5 });
+  }, uf)));
   const chao = foto => { mapa.camada(foto); poe(document.querySelector('.chao'), ...[['Mapa', false], ['Satélite', true]].map(([n, f]) => botao({ 'data-k': n, 'aria-pressed': f === foto }, () => chao(f), n))); };
   chao(false);
   poe($('chave'), seta(-45), 'pra onde a onda vai');
@@ -62,6 +66,9 @@ function pinos() {
 // ---- topo
 
 function escolhas() {
+  const sp = regiao().uf === 'SP', grupo = $('grupo');
+  grupo.href = sp ? grupo.dataset.sp : grupo.dataset.es;
+  grupo.textContent = sp ? 'Entrar no grupo · Santos e Baixada' : 'Entrar no grupo · Espírito Santo';
   poe($('regioes'), ...P.regioes.map(g => { const m = acha(g.dias[estado.dia].melhor)?.dias[estado.dia]; return botao({ 'data-k': g.id, 'aria-pressed': g.id === estado.regiao }, () => { muda({ regiao: g.id }); mapa?.voa(daRegiao(g.id)); }, m ? el('i', { class: `n${classe(m.nota)}`, title: `melhor nota ${quando(estado.dia).toLowerCase()}` }, n1(m.nota)) : null, g.nome); }));
   const n = $('regioes'), b = n.querySelector('[aria-pressed="true"]');
   if (n.dataset.em !== estado.regiao) { n.dataset.em = estado.regiao; n.scrollTo({ left: b.offsetLeft - (n.clientWidth - b.offsetWidth) / 2 }); }
@@ -347,7 +354,15 @@ function tema() {
     b.replaceChildren(icone(este === 'dark' ? 'lua' : 'sol'), el('span', {}, nome)); b.setAttribute('aria-label', `Modo ${nome.toLowerCase()}`); b.setAttribute('aria-pressed', d.theme === este);
     b.onclick = () => { if (d.theme === este) return; d.theme = este; guarda('cores', este); tema(); mapa?.pinta(cores()); perto(); };
   }
-  document.querySelector('meta[name="theme-color"]').content = d.theme === 'dark' ? '#0b1a28' : '#ffffff';
+  const neon = $('neon');
+  neon.setAttribute('aria-pressed', d.paleta === 'neon');
+  neon.onclick = () => {
+    d.paleta = d.paleta === 'neon' ? 'praia' : 'neon';
+    guarda('paleta', d.paleta);
+    tema(); mapa?.pinta(cores()); perto();
+  };
+  document.querySelector('meta[name="theme-color"]').content =
+    getComputedStyle(document.documentElement).getPropertyValue('--papel').trim();
 }
 
 // O que a conta dava pra uma praia num dia e hora; vai junto com o relato pra dar pra comparar depois.
@@ -373,14 +388,14 @@ async function começa() {
   $('antes').onclick = () => muda({ hora: Math.max(PRIMEIRA, estado.hora - 1) });
   $('depois').onclick = () => muda({ hora: Math.min(ULTIMA, estado.hora + 1) });
   addEventListener('hashchange', () => { const p = acha(location.hash.slice(1)); if (p && p.id !== estado.praia) olhaNoMapa({ praia: p.id }); });
-  conta = ligaConta({ praias: P.praias, agora: agoraLa, previsto, repo: REPO, aoMudar: () => { minhas(); if (estado.praia) cabeca(); } });
+  conta = ligaConta({ praias: P.praias, uf: id => id && acha(id) && regiao(acha(id).regiao).uf, agora: agoraLa, previsto, repo: REPO, aoMudar: () => { minhas(); if (estado.praia) cabeca(); } });
   const salva = pedida || acha(lembra('praia'));
   muda(salva ? { praia: salva.id } : { regiao: inicial });
   let larg = $('grafico').clientWidth; new ResizeObserver(() => { const l = $('grafico').clientWidth; if (l !== larg) { larg = l; grafico(); perto(); } }).observe($('grafico'));
   // A leitura da praia não espera pelos arquivos de mapa no 4G.
   let e;
   try {
-    const [mod, ...dados] = await Promise.all([import('./mapa.js?v=mar2'),
+    const [mod, ...dados] = await Promise.all([import('./mapa.js?v=neon1'),
       ...['costa', 'longe', 'regioes'].map(n => pega(`dados/mapa/${n}.json`)),
       P.largo ? pega('dados/mapa/largo.json').catch(() => null) : null]);
     ({ Mapa, temMapa } = mod); e = dados;

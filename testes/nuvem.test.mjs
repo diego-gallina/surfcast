@@ -123,3 +123,18 @@ test('no Worker, o primeiro visitante não herda a moderação', async () => {
     assert.ok(!JSON.stringify(r).includes(email));
   }
 });
+
+test('avatar fica na conta e no relato até a pessoa tirar', async () => {
+  const s = site(), biscoito = await s.entra('1', 'Diego');
+  const salva = avatar => s.pede('PUT', 'eu', { biscoito, corpo: { nome: 'Diego', avatar } });
+  assert.equal((await s.pede('PUT', 'eu', { corpo: { nome: 'Diego', avatar: 'mar-0' } })).codigo, 401);
+  for (const lixo of ['mar-10', 'https://exemplo.org/foto', 'data:image/jpeg;base64,AAAA', {}])
+    assert.equal((await salva(lixo)).codigo, 400);
+  assert.equal((await salva('data:image/jpeg;base64,' + 'A'.repeat(32772))).codigo, 413);
+  assert.equal((await salva('mar-9')).eu.avatar, 'mar-9');
+  assert.equal((await salva()).eu.avatar, 'mar-9');
+  await s.pede('POST', 'relatos', { biscoito, corpo: RELATO });
+  assert.equal((await s.pede('GET', 'relatos')).relatos[0].avatar, 'mar-9');
+  assert.equal((await salva(null)).eu.avatar, undefined);
+  assert.equal((await s.pede('GET', 'relatos')).relatos[0].avatar, undefined);
+});

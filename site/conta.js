@@ -5,7 +5,7 @@ import { $, botao, classe, el, guarda, icone, lembra, n1, poe, rotulo, rumo, tam
 const TAMANHOS = ['Lisa', 'Canela', 'Joelho', 'Cintura', 'Peito', 'Ombro', 'Cabeça', 'Acima da cabeça'];
 const AGUAS = ['Lisinha', 'Boa', 'Meio mexida', 'Toda mexida'];
 
-export function ligaConta({ praias, agora, previsto, repo, aoMudar }) {
+export function ligaConta({ praias, uf, agora, previsto, repo, aoMudar }) {
   let servidor = false, google = '', eu = null, relatos = [], praia = null, locais = [];
   try { locais = JSON.parse(lembra('praias') || '[]').filter(id => praias.some(p => p.id === id)); } catch { /* lista estragada: começa vazia */ }
   const nome = id => praias.find(p => p.id === id)?.nome || id;
@@ -30,31 +30,122 @@ export function ligaConta({ praias, agora, previsto, repo, aoMudar }) {
   const carregaGoogle = () => carregaGoogle.feito ||= new Promise((ok, erro) => { const s = el('script', { src: 'https://accounts.google.com/gsi/client', async: '' }); s.onload = ok; s.onerror = () => { carregaGoogle.feito = null; erro(Error('google')); }; document.head.append(s); });
   async function entra(depois) {
     const lugar = el('div', {}, el('p', {}, 'Abrindo o Google…'));
-    abre('Entrar', el('p', {}, 'Pra contar como tava o mar, dar um valeu e levar suas praias pra qualquer aparelho. É de graça.'), el('p', {}, 'Do Google fica só o primeiro nome, que você pode trocar. E-mail e foto não são guardados. ', el('a', { href: 'privacidade.html' }, 'Privacidade')), el('div', { class: 'linha-botoes' }, lugar));
+    abre('Entrar', el('p', {}, 'Pra contar como tava o mar, dar um valeu e levar suas praias pra qualquer aparelho. É de graça.'), el('p', {}, 'Do Google fica só o primeiro nome, que você pode trocar. A foto do Google e o e-mail não ficam no perfil. ', el('a', { href: 'privacidade.html' }, 'Privacidade')), el('div', { class: 'linha-botoes' }, lugar));
     try {
       await carregaGoogle();
       window.google.accounts.id.initialize({ client_id: google, callback: async r => { try { recebe(await api('POST', 'entrar', { credencial: r.credential, favoritas: locais })); caixa.close(); await atualiza(); depois?.(); } catch (e) { falha(e); } } });
       lugar.replaceChildren(); window.google.accounts.id.renderButton(lugar, { theme: document.documentElement.dataset.theme === 'dark' ? 'filled_black' : 'outline', size: 'large', shape: 'pill', text: 'continue_with', locale: 'pt-BR', width: 280 });
     } catch (e) { lugar.replaceChildren(); falha(Object.assign(e, { dito: true, message: 'O Google não abriu. Pode ser um bloqueador do navegador.' })); }
   }
-  function minhaConta() {
-    const campo = el('input', { value: eu.nome, maxlength: 24, autocomplete: 'nickname' });
-    const ficha = el('form', { class: 'ficha' }, el('label', {}, 'Como você quer aparecer', campo), el('div', { class: 'linha-botoes' }, el('button', { class: 'botao' }, 'Salvar'), botao({ class: 'simples' }, async () => { try { await api('POST', 'sair'); eu = null; caixa.close(); topo(); atualiza(); } catch (e) { falha(e); } }, 'Sair')));
-    ficha.onsubmit = async e => { e.preventDefault(); try { recebe(await api('PUT', 'eu', { nome: campo.value })); caixa.close(); atualiza(); } catch (x) { falha(x); } };
-    abre(`Fala, ${eu.nome}`, el('p', {}, `${locais.length} ${locais.length === 1 ? 'praia guardada' : 'praias guardadas'}. ${eu.relatos} ${eu.relatos === 1 ? 'relato' : 'relatos'} do mar.`), ficha,
-      el('p', {}, botao({ class: 'simples' }, async ev => { const b = ev.currentTarget; if (!b.dataset.certeza) { b.dataset.certeza = 1; b.textContent = 'Apagar mesmo? Some tudo'; return; } try { await api('DELETE', 'eu'); eu = null; caixa.close(); topo(); atualiza(); } catch (e) { falha(e); } }, 'Apagar minha conta')));
+  const desenhos = ['Tubarão', 'Polvo', 'Tartaruga', 'Pelicano', 'Sol', 'Marola', 'Caranguejo', 'Água-viva', 'Orca', 'Abacaxi'];
+  function rosto(avatar, nome) {
+    const base = el('i', { class: 'rosto', 'aria-hidden': 'true' }, nome.trim()[0]?.toUpperCase() || '?');
+    if (/^mar-[0-9]$/.test(avatar)) {
+      base.classList.add('desenho');
+      base.style.backgroundPosition = `${Number(avatar[4]) % 5 * 25}% ${Number(avatar[4]) < 5 ? 0 : 100}%`;
+      base.textContent = '';
+    } else if (avatar?.startsWith('data:image/jpeg;base64,') || /^[a-f0-9-]{36}$/.test(avatar)) {
+      const img = el('img', { alt: '', loading: 'lazy', src: avatar.startsWith('data:') ? avatar : `api/foto/${avatar}` });
+      img.onerror = () => base.replaceChildren(nome.trim()[0]?.toUpperCase() || '?');
+      base.replaceChildren(img);
+    }
+    return base;
   }
 
+  // A foto original fica no aparelho. O canvas exporta só o centro, sem GPS.
+  async function reduz(arquivo) {
+    if (!['image/jpeg','image/png','image/webp'].includes(arquivo.type) || arquivo.size > 8 * 1024 * 1024)
+      throw Error('Use JPG, PNG ou WebP de até 8 MB.');
+    const img = new Image(), url = URL.createObjectURL(arquivo);
+    try {
+      img.src = url;
+      await img.decode();
+      const w = img.naturalWidth, h = img.naturalHeight, lado = Math.min(w,h);
+      if (!lado || w*h > 40000000) throw Error('Escolha uma foto menor.');
+      const canvas = el('canvas', { width:192, height:192 }), ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0,0,192,192);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img,(w-lado)/2,(h-lado)/2,lado,lado,0,0,192,192);
+      for (const q of [.86,.72,.56,.4]) {
+        const foto = canvas.toDataURL('image/jpeg', q);
+        if (foto.startsWith('data:image/jpeg;base64,') && foto.length <= 32768+23) return foto;
+      }
+      throw Error('Tente uma foto mais leve.');
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  function minhaConta() {
+    let escolha = eu.avatar || null, vez = 0;
+    const campo = el('input', { value: eu.nome, maxlength: 24, minlength: 2, required: '', autocomplete: 'nickname' });
+    const previa = el('div', { class:'previa' });
+    const aviso = el('small', { role:'status', class:'aviso-foto' });
+    const salvar = el('button', { class:'botao', type:'submit' }, 'Salvar');
+    const arquivo = el('input', { type:'file', hidden:'', accept:'image/jpeg,image/png,image/webp' });
+    const tirar = botao({ class:'tirar' }, () => seleciona(null), 'Tirar foto');
+    const opcoes = desenhos.map((nome, i) => botao({ 'aria-label': nome, title: nome },
+      () => seleciona('mar-'+i), rosto('mar-'+i, nome)));
+    function seleciona(valor) {
+      vez++; escolha = valor; salvar.disabled = false;
+      tirar.hidden = !valor;
+      previa.replaceChildren(rosto(valor, campo.value));
+      opcoes.forEach((b,i) => b.setAttribute('aria-pressed', valor === 'mar-'+i));
+      aviso.textContent = 'Seu nome e sua foto aparecem nos relatos.';
+    }
+    seleciona(escolha);
+    campo.oninput = () => { if (!escolha) previa.replaceChildren(rosto(null, campo.value)); };
+    arquivo.onchange = async () => {
+      const f = arquivo.files[0]; if (!f) return;
+      arquivo.value = '';
+      const id = ++vez;
+      salvar.disabled = true; aviso.textContent = 'Preparando foto…';
+      try {
+        const foto = await reduz(f);
+        if (id === vez) seleciona(foto);
+      } catch (e) {
+        if (id !== vez) return;
+        salvar.disabled = false;
+        aviso.textContent = e instanceof DOMException ? 'Não deu pra abrir a foto. Escolha outra.' : e.message;
+      }
+    };
+    const sair = botao({ class:'simples' }, async () => {
+      try { await api('POST', 'sair'); eu = null; caixa.close(); topo(); atualiza(); } catch (e) { falha(e); }
+    }, 'Sair');
+    const ficha = el('form', { class:'ficha perfil' },
+      el('div', { class:'perfil-foto' }, previa, el('div', {},
+        el('div', { class:'envio' }, arquivo, botao({ class:'simples' }, () => arquivo.click(), 'Usar minha foto'), tirar),
+        el('small', {}, 'JPG, PNG ou WebP · até 8 MB'))),
+      el('div', { class:'desenhos', role:'group', 'aria-label':'Escolha um avatar' }, ...opcoes),
+      el('label', {}, 'Nome no mar', campo, aviso),
+      el('div', { class:'linha-botoes' }, salvar, sair));
+    ficha.onsubmit = async e => {
+      e.preventDefault(); if (salvar.disabled) return;
+      const dados = { nome: campo.value };
+      if (escolha !== (eu.avatar || null)) dados.avatar = escolha;
+      salvar.disabled = true; salvar.textContent = 'Salvando…';
+      try { recebe(await api('PUT','eu',dados)); caixa.close(); atualiza(); }
+      catch (x) { falha(x); salvar.disabled = false; salvar.textContent = 'Salvar'; }
+    };
+    const excluir = botao({ class:'excluir' }, () => {
+      abre('Apagar sua conta?', el('p', {}, 'Sua foto, praias e relatos somem de vez.'),
+        el('div', { class:'linha-botoes' }, botao({ class:'simples' }, minhaConta, 'Voltar'),
+          botao({ class:'excluir' }, async () => {
+            try { await api('DELETE','eu'); eu = null; caixa.close(); topo(); atualiza(); }
+            catch (e) { falha(e); }
+          }, 'Apagar de vez')));
+    }, 'Apagar minha conta');
+    abre(`Fala, ${eu.nome}`, el('p', {class:'contagem'}, `${locais.length} ${locais.length === 1 ? 'praia guardada' : 'praias guardadas'} · ${eu.relatos} ${eu.relatos === 1 ? 'relato' : 'relatos'}`),
+      ficha, el('div', {class:'rodape-conta'}, excluir));
+  }
   function recebe(d) { google = d.google || ''; eu = d.eu || null; if (eu) { const l = [...new Set([...eu.favoritas, ...locais])].filter(id => praias.some(p => p.id === id)); guardaFavoritas(l, l.length !== eu.favoritas.length); } topo(); }
-  function topo() { const b = $('conta'); b.hidden = !(servidor && google); poe(b, eu ? eu.nome : 'Entrar'); b.onclick = () => eu ? minhaConta() : entra(); }
+  function topo() { const b = $('conta'); b.hidden = !(servidor && google); b.setAttribute('aria-label', eu ? 'Perfil de ' + eu.nome : 'Entrar'); poe(b, ...(eu ? [rosto(eu.avatar, eu.nome), el('span',{},eu.nome)] : ['Entrar'])); b.onclick = () => eu ? minhaConta() : entra(); }
 
   // ---- relatos
   const quando = r => { const h = agora(), d = Math.round((Date.parse(h.data) - Date.parse(r.data)) / 864e5); return `${d === 0 ? 'hoje' : d === 1 ? 'ontem' : r.data.slice(8) + '/' + r.data.slice(5, 7)}, ${r.hora}h`; };
   function mostra() {
-    const l = [...relatos].sort((a, b) => (b.praia === praia) - (a.praia === praia) || b.id - a.id).slice(0, 12);
-    $('ajuda-comunidade').textContent = servidor ? 'Relato de quem entrou na água. É o que mais ajuda a acertar a previsão da sua praia.' : 'Caiu no mar? Conte como tava. É o que mais ajuda a acertar a previsão da sua praia.';
+    const l = relatos.filter(r => praia && uf(r.praia) === uf(praia)).sort((a, b) => (b.praia === praia) - (a.praia === praia) || b.id - a.id).slice(0, 12);
+    $('ajuda-comunidade').textContent = servidor ? `Quem caiu ${uf(praia) === 'SP' ? 'na Baixada' : 'no ES'} conta como tá. Bateu com a previsão?` : 'Caiu no mar? Conte como tava. É o que mais ajuda a acertar a previsão da sua praia.';
     const acao = f => async function faz() { if (!eu) return entra(faz); try { await f(); await atualiza(); } catch (e) { abre('Opa'); falha(e); } };
-    poe($('relatos'), ...l.map(r => el('article', { class: 'relato' }, el('i', { 'aria-hidden': 'true' }, r.nome[0].toUpperCase()), el('b', {}, `${r.nome} em ${nome(r.praia)} `, el('small', {}, quando(r))), el('em', { class: `n${classe(r.nota)}`, title: `nota de ${r.nome}: ${rotulo(r.nota).toLowerCase()}` }, n1(r.nota).replace(',0', '')),
+    poe($('relatos'), ...l.map(r => el('article', { class: 'relato' }, rosto(r.avatar, r.nome), el('b', {}, `${r.nome} em ${nome(r.praia)} `, el('small', {}, quando(r))), el('em', { class: `n${classe(r.nota)}`, title: `nota de ${r.nome}: ${rotulo(r.nota).toLowerCase()}` }, n1(r.nota).replace(',0', '')),
       el('p', {}, `Série: ${r.tamanho.toLowerCase()}. Água: ${r.agua.toLowerCase()}.${r.texto ? ` ${r.texto}` : ''}`), r.previsto ? el('p', {}, `A previsão dava ${n1(r.previsto.nota)}: ${tamanho(r.previsto.hb)}, ${rumo(r.previsto.dir)} ${Math.round(r.previsto.tp)} s, vento ${rumo(r.previsto.vdir)} ${r.previsto.kmh} km/h.`) : null,
       el('div', {}, botao({ class: 'simples', 'aria-pressed': r.dei }, acao(() => api('POST', `relatos/${r.id}/valeu`)), icone('valeu', r.dei), r.valeu ? `Valeu ${r.valeu}` : 'Valeu'),
         r.meu || eu?.dono ? botao({ class: 'simples' }, acao(() => api('DELETE', `relatos/${r.id}`)), 'Apagar') : botao({ class: 'simples' }, acao(async () => { await api('POST', `relatos/${r.id}/denuncia`); abre('Valeu pelo toque', el('p', {}, 'O relato vai ser revisto.')); }), 'Denunciar')))),

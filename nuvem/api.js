@@ -19,9 +19,48 @@ function biscoito(pedido) {
 }
 const assa = (v, segundos) => `${BISCOITO}=${v}; Path=/; Max-Age=${segundos}; Secure; HttpOnly; SameSite=Lax`;
 
-async function corpo(pedido) {
+// Só JPEG quadrado do canvas, sem EXIF, comentários ou perfis anexos.
+function avatarDe(v) {
+  if (v == null) return v;
+  if (typeof v === 'string' && /^mar-[0-9]$/.test(v)) return { chave: v };
+  const ruim = () => { throw new Recusa('Escolha outra foto. Use JPG, PNG ou WebP.'); };
+  if (typeof v !== 'string' || !v.startsWith('data:image/jpeg;base64,')) ruim();
+  const foto = v.slice(23);
+  if (foto.length > 32768) throw new Recusa('Foto grande demais.', 413);
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(foto)) ruim();
+  let s;
+  try { s = atob(foto); } catch { ruim(); }
+  const byte = i => s.charCodeAt(i), par = i => 256 * byte(i) + byte(i+1);
+  if (par(0) !== 0xffd8 || par(s.length-2) !== 0xffd9) ruim();
+  let quadro = false, scan = false, limpa = s.slice(0, 2);
+  for (let i = 2; i < s.length-2;) {
+    const tipo = byte(i+1), n = par(i+2);
+    if (byte(i) !== 255 || !(n >= 2 && i+2+n <= s.length-2)) ruim();
+    if (tipo === 0xda) {
+      if (!quadro || n < 8 || i+n+2 >= s.length-2) ruim();
+      for (let j = i+n+2; j < s.length-2; j++) {
+        if (byte(j) === 255 && byte(j+1) !== 0 && !(byte(j+1) >= 208 && byte(j+1) <= 215)) ruim();
+      }
+      limpa += s.slice(i);
+      scan = true; break;
+    }
+    // Canvas do Chromium inclui o perfil de cor. Descarte os metadados.
+    if (tipo === 0xe2 && s.startsWith('ICC_PROFILE\0', i+4)) { i += 2+n; continue; }
+    if (tipo === 0xc0) {
+      if (quadro || n < 11 || par(i+5) !== 192 || par(i+7) !== 192) ruim();
+      quadro = true;
+    } else if (![0xdb,0xc4,0xdd,0xe0].includes(tipo)) ruim();
+    if (tipo !== 0xe0) limpa += s.slice(i, i+2+n);
+    i += 2+n;
+  }
+  if (!scan) ruim();
+  return { chave: crypto.randomUUID(), foto: btoa(limpa) };
+}
+
+async function corpo(pedido, limite = 8000) {
+  if (+pedido.headers.get('content-length') > limite) throw new Recusa('Texto grande demais.', 413);
   const t = await pedido.text();
-  if (t.length > 8000) throw new Recusa('Texto grande demais.', 413);
+  if (t.length > limite) throw new Recusa('Texto grande demais.', 413);
   try { const d = JSON.parse(t); if (d && typeof d === 'object') return d; } catch { /* cai na recusa */ }
   throw new Recusa('Não entendi o pedido.');
 }
@@ -43,7 +82,16 @@ export async function atende(pedido, { livro, praias, cliente, admin, agora = Da
     const url = new URL(pedido.url), metodo = pedido.method, rota = url.pathname.replace(/^\/api\//, ''), chave = biscoito(pedido), marca = chave && await resumo(chave);
     // escrita só vinda da própria página: outro site não consegue usar a entrada de ninguém
     if (metodo !== 'GET' && pedido.headers.get('Origin') !== url.origin) throw new Recusa('Pedido de outro site.', 403);
-    const eu = marca ? await livro.quem(marca, agora) : null, eus = p => p && { nome: p.nome, dono: p.dono, favoritas: p.favoritas, relatos: p.relatos };
+    if (metodo === 'GET' && /^foto\/[a-f0-9-]{36}$/.test(rota)) {
+      const foto = await livro.foto(rota.slice(5));
+      if (!foto) throw new Recusa('Foto indisponível.', 404);
+      return new Response(Uint8Array.from(atob(foto), c => c.charCodeAt(0)), { headers: {
+        'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store', 'Cross-Origin-Resource-Policy': 'same-origin',
+        'Content-Security-Policy': "default-src 'none'; sandbox"
+      } });
+    }
+    const eu = marca ? await livro.quem(marca, agora) : null, eus = p => p && { nome: p.nome, ...(p.avatar ? { avatar: p.avatar } : {}), dono: p.dono, favoritas: p.favoritas, relatos: p.relatos };
     const lista = v => Array.isArray(v) ? [...new Set(v.filter(x => praias.has(x)))].slice(0, 40) : [];
     const precisa = () => { if (!eu) throw new Recusa('Entre com o Google primeiro.', 401); return eu; };
 
@@ -58,7 +106,12 @@ export async function atende(pedido, { livro, praias, cliente, admin, agora = Da
       return json({ google: cliente, eu: eus(quem) }, 200, { 'Set-Cookie': assa(nova, PRAZO / 1000) });
     }
     if (rota === 'sair' && metodo === 'POST') { if (marca) await livro.sai(marca); return json({ ok: true }, 200, { 'Set-Cookie': assa('', 0) }); }
-    if (rota === 'eu' && metodo === 'PUT') { const nome = limpo((await corpo(pedido)).nome, 24); if (nome.length < 2) throw new Recusa('Escolha um nome com pelo menos 2 letras.'); await livro.nomeia(precisa().id, nome); return json({ google: cliente, eu: eus(await livro.quem(marca, agora)) }); }
+    if (rota === 'eu' && metodo === 'PUT') {
+      const id = precisa().id, d = await corpo(pedido, 34000), nome = limpo(d.nome, 24);
+      if (nome.length < 2) throw new Recusa('Escolha um nome com pelo menos 2 letras.');  
+      await livro.nomeia(id, nome, avatarDe(d.avatar));
+      return json({ google: cliente, eu: eus(await livro.quem(marca, agora)) });
+    }
     if (rota === 'eu' && metodo === 'DELETE') { await livro.apagaPessoa(precisa().id); return json({ ok: true }, 200, { 'Set-Cookie': assa('', 0) }); }
     if (rota === 'favoritas' && metodo === 'PUT') { await livro.guarda(precisa().id, lista((await corpo(pedido)).favoritas)); return json({ ok: true }); }
     if (rota === 'relatos' && metodo === 'POST') { await livro.conta(precisa().id, confereRelato(await corpo(pedido), praias, agora), agora); return json({ ok: true }, 201); }

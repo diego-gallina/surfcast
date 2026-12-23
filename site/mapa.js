@@ -118,6 +118,8 @@ float cobertura(vec2 q){
 }
 void main(){
   vec4 v = le(km);
+  // A folha regional avança continente adentro. Profundidade zero é terra.
+  if (v.b <= 0.) discard;
   float peso = cobertura(km), seta = 0.;
   float f = smoothstep(0., 1., pow(clamp(v.b / prof, 0., 1.), .7));
   vec3 c = mix(mix(raso, meio, min(1., f * 2.)), fundo, max(0., f * 2. - 1.));
@@ -142,7 +144,7 @@ void main(){
   float linha = l * peso * smoothstep(.4, 2.5, v.b);
   float marca = max(s, halo * .55) * seta;
   vec3 tinta = mix(fundo, flecha, s);
-  float agua = so_linha > .5 ? 0. : (ampla > .5 ? v.a : peso);
+  float agua = so_linha > .5 ? 0. : (ampla > .5 ? v.a : peso) * smoothstep(0., .4, v.b);
   float alfa = mix(agua, 1., linha);
   vec3 rgb = mix(c * agua, espuma, linha);
   cor = vec4(mix(rgb, tinta, marca), mix(alfa, 1., marca)) * opaco;

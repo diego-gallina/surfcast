@@ -12,6 +12,7 @@ export class Caderno extends DurableObject {
   entra(...a) { return leva(() => this.livro.entra(...a)); }
   quem(...a) { return this.livro.quem(...a); }
   sai(...a) { this.livro.sai(...a); }
+  foto(chave) { return this.livro.foto(chave); }
   nomeia(...a) { this.livro.nomeia(...a); }
   guarda(...a) { this.livro.guarda(...a); }
   apagaPessoa(...a) { this.livro.apagaPessoa(...a); }

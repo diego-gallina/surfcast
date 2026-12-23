@@ -16,6 +16,8 @@ export class Livro {
       'CREATE TABLE IF NOT EXISTS relatos (id INTEGER PRIMARY KEY AUTOINCREMENT, pessoa TEXT NOT NULL, praia TEXT NOT NULL, data TEXT NOT NULL, hora INTEGER NOT NULL, tamanho TEXT NOT NULL, agua TEXT NOT NULL, nota REAL NOT NULL, texto TEXT NOT NULL, previsto TEXT, criado INTEGER NOT NULL)',
       'CREATE TABLE IF NOT EXISTS valeus (relato INTEGER NOT NULL, pessoa TEXT NOT NULL, PRIMARY KEY (relato, pessoa))',
       'CREATE TABLE IF NOT EXISTS denuncias (relato INTEGER NOT NULL, pessoa TEXT NOT NULL, PRIMARY KEY (relato, pessoa))',
+      'CREATE TABLE IF NOT EXISTS avatares (pessoa TEXT PRIMARY KEY, chave TEXT NOT NULL, foto TEXT)',
+      'CREATE INDEX IF NOT EXISTS por_avatar ON avatares (chave)',
       'CREATE INDEX IF NOT EXISTS por_pessoa ON relatos (pessoa, criado)',
     ]) sql.exec(c);
   }
@@ -32,15 +34,20 @@ export class Livro {
     return this.quem(chave, agora);
   }
   quem(chave, agora) {
-    const p = chave && this.um('SELECT p.* FROM entradas e JOIN pessoas p ON p.id = e.pessoa WHERE e.chave = ? AND e.ate > ?', chave, agora);
-    return p ? { id: p.id, nome: p.nome, dono: !!p.dono, favoritas: JSON.parse(p.favoritas), relatos: this.um('SELECT COUNT(*) AS n FROM relatos WHERE pessoa = ?', p.id).n } : null;
+    const p = chave && this.um('SELECT p.*, a.chave AS avatar FROM entradas e JOIN pessoas p ON p.id = e.pessoa LEFT JOIN avatares a ON a.pessoa = p.id WHERE e.chave = ? AND e.ate > ?', chave, agora);
+    return p ? { id: p.id, nome: p.nome, avatar: p.avatar, dono: !!p.dono, favoritas: JSON.parse(p.favoritas), relatos: this.um('SELECT COUNT(*) AS n FROM relatos WHERE pessoa = ?', p.id).n } : null;
   }
   sai(chave) { this.sql.exec('DELETE FROM entradas WHERE chave = ?', chave); }
-  nomeia(id, nome) { this.sql.exec('UPDATE pessoas SET nome = ? WHERE id = ?', nome, id); }
+  nomeia(id, nome, avatar) {
+    this.sql.exec('UPDATE pessoas SET nome = ? WHERE id = ?', nome, id);
+    if (avatar === null) this.sql.exec('DELETE FROM avatares WHERE pessoa = ?', id);
+    else if (avatar) this.sql.exec('INSERT OR REPLACE INTO avatares (pessoa, chave, foto) VALUES (?, ?, ?)', id, avatar.chave, avatar.foto || null);
+  }
+  foto(chave) { return this.um('SELECT foto FROM avatares WHERE chave = ?', chave)?.foto || null; }
   guarda(id, favoritas) { this.sql.exec('UPDATE pessoas SET favoritas = ? WHERE id = ?', JSON.stringify(favoritas), id); }
   apagaPessoa(id) {
     for (const r of this.todos('SELECT id FROM relatos WHERE pessoa = ?', id)) this.limpa(r.id);
-    for (const t of ['valeus', 'denuncias', 'entradas']) this.sql.exec(`DELETE FROM ${t} WHERE pessoa = ?`, id);
+    for (const t of ['valeus', 'denuncias', 'entradas', 'avatares']) this.sql.exec(`DELETE FROM ${t} WHERE pessoa = ?`, id);
     this.sql.exec('DELETE FROM pessoas WHERE id = ?', id);
   }
 
@@ -51,10 +58,10 @@ export class Livro {
   }
   // o que todo mundo vê: sem id de ninguém. `eu` só diz o que é da própria pessoa.
   relatos(eu, limite = 60) {
-    return this.todos(`SELECT r.*, p.nome, (SELECT COUNT(*) FROM valeus v WHERE v.relato = r.id) AS valeu, (SELECT COUNT(*) FROM denuncias d WHERE d.relato = r.id) AS denuncias, EXISTS(SELECT 1 FROM valeus v WHERE v.relato = r.id AND v.pessoa = ?) AS dei
-      FROM relatos r JOIN pessoas p ON p.id = r.pessoa ORDER BY r.id DESC LIMIT ?`, eu?.id || '', limite)
+    return this.todos(`SELECT r.*, p.nome, a.chave AS avatar, (SELECT COUNT(*) FROM valeus v WHERE v.relato = r.id) AS valeu, (SELECT COUNT(*) FROM denuncias d WHERE d.relato = r.id) AS denuncias, EXISTS(SELECT 1 FROM valeus v WHERE v.relato = r.id AND v.pessoa = ?) AS dei
+      FROM relatos r JOIN pessoas p ON p.id = r.pessoa LEFT JOIN avatares a ON a.pessoa = p.id ORDER BY r.id DESC LIMIT ?`, eu?.id || '', limite)
       .filter(r => r.denuncias < SOME || eu?.dono || r.pessoa === eu?.id)
-      .map(r => ({ id: r.id, nome: r.nome, praia: r.praia, data: r.data, hora: r.hora, tamanho: r.tamanho, agua: r.agua, nota: r.nota, texto: r.texto, previsto: r.previsto ? JSON.parse(r.previsto) : null, valeu: r.valeu, dei: !!r.dei, meu: r.pessoa === eu?.id, ...(eu?.dono && r.denuncias ? { denuncias: r.denuncias } : {}) }));
+      .map(r => ({ id: r.id, nome: r.nome, ...(r.avatar ? { avatar: r.avatar } : {}), praia: r.praia, data: r.data, hora: r.hora, tamanho: r.tamanho, agua: r.agua, nota: r.nota, texto: r.texto, previsto: r.previsto ? JSON.parse(r.previsto) : null, valeu: r.valeu, dei: !!r.dei, meu: r.pessoa === eu?.id, ...(eu?.dono && r.denuncias ? { denuncias: r.denuncias } : {}) }));
   }
   limpa(relato) { for (const t of ['valeus', 'denuncias']) this.sql.exec(`DELETE FROM ${t} WHERE relato = ?`, relato); this.sql.exec('DELETE FROM relatos WHERE id = ?', relato); }
   apaga(eu, relato) {
