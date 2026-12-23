@@ -1,1 +1,1 @@
-"""surfcast: previsão de surf praia a praia para o sul do Espírito Santo."""
+"""Gera a previsão do Dá Pra Cair. O pacote ainda se chama surfcast, o nome antigo do site."""

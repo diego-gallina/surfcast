@@ -158,7 +158,7 @@ def monta(agora: datetime, mar: dict, ar: dict) -> dict:
             por_dia.append(j)
         media = [sum(l[i] for l in a["tabela"][2:5]) / 3 for i in range(len(alc["direcoes"]))]
         sobre, certeza = texto.descreve(a["olha"], alc["direcoes"], media)
-        praias.append({"id": c["id"], "nome": c["nome"], "artigo": c.get("artigo", ""), "cidade": c["cidade"], "regiao": c["regiao"], "olha": a["olha"], "no": k, "mare_de": c["mare_de"],
+        praias.append({"id": c["id"], "nome": c["nome"], "artigo": c.get("artigo", ""), "cidade": c["cidade"], "regiao": c["regiao"], "lat": a["lat"], "lon": a["lon"], "olha": a["olha"], "no": k, "mare_de": c["mare_de"],
                        "sobre": c.get("sobre", sobre), "certeza": c.get("certeza", certeza), "camera": c.get("camera"), "mare": c.get("mare", {}).get("texto"),
                        **s, "partes": {x: v for x, v in partes.items() if any(y is not None for y in v)}, "maximo": maximo, "chega": chega, "dias": por_dia})
 

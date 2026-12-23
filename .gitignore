@@ -3,3 +3,6 @@
 __pycache__/
 dados/.arquivo/
 dados/.gebco_*.json
+node_modules/
+.wrangler/
+.dev.vars

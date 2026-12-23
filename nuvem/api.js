@@ -1,0 +1,74 @@
+// As rotas de /api. Tudo que chega do navegador é conferido aqui antes de ir pro livro.
+import { confereGoogle } from './google.js';
+import { PRAZO, Recusa } from './livro.js';
+
+const TAMANHOS = ['Lisa', 'Canela', 'Joelho', 'Cintura', 'Peito', 'Ombro', 'Cabeça', 'Acima da cabeça'];
+const AGUAS = ['Lisinha', 'Boa', 'Meio mexida', 'Toda mexida'];
+const BISCOITO = '__Host-cair';
+const DIA = 864e5;
+
+const json = (d, codigo = 200, extra = {}) => new Response(JSON.stringify(d), { status: codigo, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...extra } });
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+const resumo = async t => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
+const limpo = (t, max) => String(t ?? '').normalize('NFC').replace(/[\p{Cc}\p{Cf}]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+const numero = (v, min, max) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
+
+function biscoito(pedido) {
+  const m = (pedido.headers.get('Cookie') || '').match(new RegExp(`(?:^|;\\s*)${BISCOITO}=([0-9a-f]{64})(?:;|$)`));
+  return m && m[1];
+}
+const assa = (v, segundos) => `${BISCOITO}=${v}; Path=/; Max-Age=${segundos}; Secure; HttpOnly; SameSite=Lax`;
+
+async function corpo(pedido) {
+  const t = await pedido.text();
+  if (t.length > 8000) throw new Recusa('Texto grande demais.', 413);
+  try { const d = JSON.parse(t); if (d && typeof d === 'object') return d; } catch { /* cai na recusa */ }
+  throw new Recusa('Não entendi o pedido.');
+}
+
+function confereRelato(d, praias, agora) {
+  const hoje = new Date(agora - 3 * 36e5).toISOString().slice(0, 10), limite = new Date(agora - 3 * 36e5 - 7 * DIA).toISOString().slice(0, 10);
+  if (!praias.has(d.praia)) throw new Recusa('Não conheço essa praia.');
+  if (!/^\d{4}-\d\d-\d\d$/.test(d.data) || Number.isNaN(Date.parse(d.data)) || d.data > hoje || d.data < limite) throw new Recusa('O dia precisa ser de hoje ou da última semana.');
+  if (!Number.isInteger(d.hora) || !numero(d.hora, 4, 20)) throw new Recusa('Confira a hora.');
+  if (!TAMANHOS.includes(d.tamanho) || !AGUAS.includes(d.agua)) throw new Recusa('Escolha o tamanho e a água.');
+  if (!numero(d.nota, 0, 10)) throw new Recusa('A nota vai de 0 a 10.');
+  const v = d.previsto, ok = v && numero(v.nota, 0, 10) && numero(v.hb, 0, 15) && numero(v.tp, 0, 30) && numero(v.dir, 0, 360) && numero(v.kmh, 0, 300) && numero(v.vdir, 0, 360);
+  return { praia: d.praia, data: d.data, hora: d.hora, tamanho: d.tamanho, agua: d.agua, nota: Math.round(d.nota * 2) / 2, texto: limpo(d.texto, 280), previsto: ok ? { nota: v.nota, hb: v.hb, tp: v.tp, dir: v.dir, kmh: v.kmh, vdir: v.vdir } : null };
+}
+
+// livro: o Durable Object (ou o Livro direto, nos testes). praias: Set de ids.
+export async function atende(pedido, { livro, praias, cliente, agora = Date.now(), google = {} }) {
+  try {
+    const url = new URL(pedido.url), metodo = pedido.method, rota = url.pathname.replace(/^\/api\//, ''), chave = biscoito(pedido), marca = chave && await resumo(chave);
+    // escrita só vinda da própria página: outro site não consegue usar a entrada de ninguém
+    if (metodo !== 'GET' && pedido.headers.get('Origin') !== url.origin) throw new Recusa('Pedido de outro site.', 403);
+    const eu = marca ? await livro.quem(marca, agora) : null, eus = p => p && { nome: p.nome, dono: p.dono, favoritas: p.favoritas, relatos: p.relatos };
+    const lista = v => Array.isArray(v) ? [...new Set(v.filter(x => praias.has(x)))].slice(0, 40) : [];
+    const precisa = () => { if (!eu) throw new Recusa('Entre com o Google primeiro.', 401); return eu; };
+
+    if (rota === 'eu' && metodo === 'GET') return json({ google: cliente || '', eu: eus(eu) });
+    if (rota === 'relatos' && metodo === 'GET') return json({ relatos: await livro.relatos(eu) });
+    if (rota === 'entrar' && metodo === 'POST') {
+      const d = await corpo(pedido), p = await confereGoogle(d.credencial, cliente, { agora, ...google });
+      if (!p) throw new Recusa('O Google não confirmou a entrada. Tente de novo.', 401);
+      const nova = hex(crypto.getRandomValues(new Uint8Array(32))), quem = await livro.entra({ sub: p.sub, nome: limpo(p.nome, 24) || 'Surfista', favoritas: lista(d.favoritas) }, await resumo(nova), agora);
+      return json({ google: cliente, eu: eus(quem) }, 200, { 'Set-Cookie': assa(nova, PRAZO / 1000) });
+    }
+    if (rota === 'sair' && metodo === 'POST') { if (marca) await livro.sai(marca); return json({ ok: true }, 200, { 'Set-Cookie': assa('', 0) }); }
+    if (rota === 'eu' && metodo === 'PUT') { const nome = limpo((await corpo(pedido)).nome, 24); if (nome.length < 2) throw new Recusa('Escolha um nome com pelo menos 2 letras.'); await livro.nomeia(precisa().id, nome); return json({ google: cliente, eu: eus(await livro.quem(marca, agora)) }); }
+    if (rota === 'eu' && metodo === 'DELETE') { await livro.apagaPessoa(precisa().id); return json({ ok: true }, 200, { 'Set-Cookie': assa('', 0) }); }
+    if (rota === 'favoritas' && metodo === 'PUT') { await livro.guarda(precisa().id, lista((await corpo(pedido)).favoritas)); return json({ ok: true }); }
+    if (rota === 'relatos' && metodo === 'POST') { await livro.conta(precisa().id, confereRelato(await corpo(pedido), praias, agora), agora); return json({ ok: true }, 201); }
+    const m = rota.match(/^relatos\/(\d{1,12})(?:\/(valeu|denuncia))?$/);
+    if (m && metodo === 'DELETE' && !m[2]) { await livro.apaga(precisa(), +m[1]); return json({ ok: true }); }
+    if (m && metodo === 'POST' && m[2]) { await livro.marca(m[2] === 'valeu' ? 'valeus' : 'denuncias', precisa(), +m[1]); return json({ ok: true }); }
+    throw new Recusa('Esse endereço não existe.', 404);
+  } catch (e) {
+    // uma Recusa que atravessa o Durable Object chega como erro comum, com o código no texto
+    const r = e instanceof Recusa ? e : /^Recusa (\d{3}): (.+)$/s.exec(e?.message || '');
+    if (r instanceof Recusa) return json({ erro: r.message }, r.codigo);
+    if (r) return json({ erro: r[2] }, +r[1]);
+    console.error(e); return json({ erro: 'Deu ruim por aqui. Tente de novo daqui a pouco.' }, 500);
+  }
+}

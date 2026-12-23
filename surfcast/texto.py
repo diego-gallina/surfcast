@@ -53,11 +53,11 @@ def vento_do_dia(horas: list[dict]) -> str:
 
 EFEITO = {
     "calmo": "quase sem vento",
-    "terral": "vento de terra, que segura a parede",
-    "terral de lado": "vento de terra, um pouco de lado",
+    "terral": "terral, que alisa a onda",
+    "terral de lado": "terral meio de lado",
     "lateral": "vento de lado",
-    "maral de lado": "vento do mar, de lado",
-    "maral": "vento do mar, que desarruma a onda",
+    "maral de lado": "maral meio de lado",
+    "maral": "maral, que bagunça a onda",
 }
 
 
@@ -67,26 +67,26 @@ def maiuscula(s: str) -> str:
 
 def da_praia(j: dict) -> str:
     """Duas frases sobre a melhor janela de uma praia num dia."""
-    p1 = f"Ondas de {tamanho(j['hb'])}, {corpo(j['hb'])} nas séries. Ondulação de {rumo(j['dir'])}, {round(j['tp'])} s."
+    onda = "Mar quase liso, com menos de 30 cm" if faixa(j["hb"])[1] < 0.3 else f"Onda de {tamanho(j['hb'])}, série {corpo(j['hb'])}"
     mare = {"alta": "maré cheia", "baixa": "maré seca", "enchendo": "maré enchendo", "secando": "maré secando"}[j["mare"]]
-    return f"{p1} {maiuscula(EFEITO[j['vento']])} ({rumo(j['vdir'])}, {round(j['kmh'])} km/h) e {mare}."
+    return f"{onda}. Ondulação de {rumo(j['dir'])}, {round(j['tp'])} s. {maiuscula(EFEITO[j['vento']])} ({rumo(j['vdir'])}, {round(j['kmh'])} km/h) e {mare}."
 
 
-# como cada nome pede: "em Ubu, a Ubu", "na Riviera, à Riviera", "no Tombo, ao Tombo"
-LIGA = {"": ("em", "a", ""), "a": ("na", "à", "a "), "o": ("no", "ao", "o ")}
+# como cada nome pede: "em Ubu, pra Ubu", "na Riviera, pra Riviera", "no Tombo, pro Tombo"
+LIGA = {"": ("em", "pra", ""), "a": ("na", "pra", "a "), "o": ("no", "pro", "o ")}
 
 
 def manchete(quando: str, praia: str, j: dict | None, artigo: str = "") -> str:
-    em, para, o = LIGA[artigo]
+    em, pra, o = LIGA[artigo]
     if j is None or j["nota"] < 2:
         return f"{quando} não tem onda"
     h = horario(j["ini"], j["fim"])
     if j["nota"] < 4:
         return f"{quando} está fraco; o menos ruim é {o}{praia}, {h}"
     if j["nota"] < 6:
-        return f"{quando} dá para brincar {em} {praia}, {h}"
+        return f"{quando} dá pra brincar {em} {praia}, {h}"
     if j["nota"] < 7.5:
-        return f"{quando} vale ir {para} {praia}, {h}"
+        return f"{quando} vale ir {pra} {praia}, {h}"
     if j["nota"] < 9:
         return f"{quando} está muito bom {em} {praia}, {h}"
     return f"{quando} é dia clássico {em} {praia}, {h}"
@@ -100,6 +100,6 @@ def descreve(olha: float, direcoes: list[float], media: list[float]) -> tuple[st
     boas.sort(key=lambda d: (d - olha + 180) % 360)
     de, ate = rumo(boas[0]), rumo(boas[-1])
     arco = f"a ondulação de {de}" if de == ate else f"ondulação de {de} a {ate}"
-    sobre = f"Praia virada para {rumo(olha)}. Recebe melhor {arco}. Vento de terra aqui é o de {rumo(olha + 180)}."
-    certeza = "Praia aberta: aqui a conta costuma ser mais segura." if topo >= 0.85 else "Praia abrigada: a onda contorna pontas e ilhas para entrar, e o tamanho pode errar mais."
+    sobre = f"Praia virada pra {rumo(olha)}. Pega melhor {arco}. O terral aqui é o vento de {rumo(olha + 180)}."
+    certeza = "Praia aberta: aqui a conta costuma acertar mais." if topo >= 0.85 else "Praia abrigada: a onda contorna ponta e ilha pra entrar, e o tamanho pode errar mais."
     return sobre, certeza

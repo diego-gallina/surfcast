@@ -1,72 +1,32 @@
 import { Mar } from './mar.js';
+import { Mapa, temMapa } from './mapa.js';
+import { $, ROTULOS, angulo, botao, calmo, classe, corpo, el, guarda, horario, icone, lembra, maiuscula, n1, poe, relogio, rotulo, rumo, seta, sv, tamanho } from './pecas.js';
+import { ligaConta } from './conta.js';
 
-const $ = id => document.getElementById(id);
-const RUMOS = ['norte', 'nordeste', 'leste', 'sudeste', 'sul', 'sudoeste', 'oeste', 'noroeste'];
-const ROTULOS = [[2, 'Sem onda'], [4, 'Fraco'], [6, 'Dá para brincar'], [7.5, 'Bom'], [9, 'Muito bom'], [10.1, 'Clássico']];
-const CORPO = [[.3, 'quase lisa'], [.5, 'na canela'], [.75, 'no joelho'], [1.1, 'na cintura'], [1.45, 'no peito'], [1.65, 'no ombro'], [2, 'na cabeça'], [2.8, 'passando da cabeça'], [99, 'dobrando a cabeça']];
-const LADO = { calmo: 'quase parado', terral: 'de terra', 'terral de lado': 'de terra, meio de lado', lateral: 'de lado', 'maral de lado': 'do mar, meio de lado', maral: 'do mar' };
-const FAIXA_VENTO = { calmo: 'calmo', terral: 'de terra', 'terral de lado': 'de terra', lateral: 'de lado', 'maral de lado': 'do mar', maral: 'do mar' };
+const LADO = { calmo: 'quase parado', terral: 'terral, alisa a onda', 'terral de lado': 'terral meio de lado', lateral: 'de lado', 'maral de lado': 'maral meio de lado', maral: 'maral, bagunça a onda' };
+const FAIXA_VENTO = { calmo: 'calmo', terral: 'terral', 'terral de lado': 'terral', lateral: 'de lado', 'maral de lado': 'maral', maral: 'maral' };
 const ESTADO = { ES: 'do Espírito Santo', SP: 'da Baixada Santista' };
 const REPO = 'https://github.com/diego-gallina/surfcast/issues/new';
 const INICIAL = 'guarapari'; // região de quem abre pela primeira vez
-const MARGENS = { o: 40, l: 150, s: 40, n: 40 };
 
-const rumo = g => RUMOS[Math.floor(((g + 22.5) % 360) / 45)];
-const n1 = (x, c = 1) => x.toFixed(c).replace('.', ',');
-const classe = n => ROTULOS.findIndex(([l]) => n < l);
-const rotulo = n => ROTULOS[classe(n)][1];
-const corpo = h => CORPO.find(([l]) => h < l)[1];
-const tamanho = h => { const a = Math.round(6.3 * h) / 10, b = Math.round(10 * h) / 10; return b < .3 ? 'menos de 30 cm' : a === b ? `${n1(b)} m` : `${n1(a)} a ${n1(b)} m`; };
-const horario = j => j.ini === j.fim ? `às ${j.ini}h` : `das ${j.ini}h às ${j.fim}h`;
-const relogio = t => t.replace(/^0/, '').replace(':00', 'h').replace(':', 'h');
-const maiuscula = s => s[0].toUpperCase() + s.slice(1);
-
-// cria um elemento com texto seguro: nada vindo dos dados entra como HTML
-function el(tag, attrs = {}, ...filhos) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v);
-  e.append(...filhos.filter(f => f != null));
-  return e;
-}
-function sv(tag, attrs = {}, ...filhos) {
-  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
-  for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v);
-  e.append(...filhos.filter(f => f != null));
-  return e;
-}
-// troca o conteúdo sem tirar o foco de quem navega por teclado
-function poe(alvo, ...filhos) {
-  const k = alvo.contains(document.activeElement) && document.activeElement.dataset.k;
-  alvo.replaceChildren(...filhos.filter(f => f != null));
-  if (k) alvo.querySelector(`[data-k="${k}"]`)?.focus({ preventScroll: true });
-}
-const seta = (graus, cor = 'currentColor') => { const s = sv('svg', { viewBox: '-12 -12 24 24', 'aria-hidden': 'true' }); s.append(sv('path', { d: 'M0 9V-8M-6 -2L0 -9L6 -2', fill: 'none', stroke: cor, 'stroke-width': 2.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', transform: `rotate(${graus})` })); return s; };
-const DESENHOS = {
-  camera: 'M3 7.5A1.5 1.5 0 0 1 4.5 6h9A1.5 1.5 0 0 1 15 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 3 16.5ZM15 10.5l5-3v9l-5-3',
-  sai: 'M9 6H6.5A1.5 1.5 0 0 0 5 7.5v10A1.5 1.5 0 0 0 6.5 19h10a1.5 1.5 0 0 0 1.5-1.5V15M13 5h6v6M19 5l-8 8',
-  sol: 'M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8ZM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4',
-  lua: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z',
-};
-const icone = nome => sv('svg', { viewBox: '0 0 24 24', class: 'icone', 'aria-hidden': 'true' }, sv('path', { d: DESENHOS[nome], fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-const guarda = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem memória, tudo bem */ } };
-const lembra = k => { try { return localStorage.getItem(k); } catch { return null; } };
-
-let P, PRIMEIRA = 5, ULTIMA = 18, POR_DIA = 14, marGrande, marPerto, pinos = [], vez = 0;
-const estado = { regiao: null, praia: null, dia: 0, hora: 8 }, mapas = {};
+let P, PRIMEIRA = 5, ULTIMA = 18, POR_DIA = 14, mapa, marPerto, conta;
+const estado = { regiao: null, praia: null, dia: 0, hora: 8 }, detalhe = {};
 
 const agoraLa = () => { const f = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()); return { data: f.slice(0, 10), hora: +f.slice(11, 13) }; };
 const acha = id => P.praias.find(p => p.id === id);
 const praia = () => acha(estado.praia);
-const regiao = () => P.regioes.find(g => g.id === estado.regiao);
-const daRegiao = () => P.praias.filter(p => p.regiao === estado.regiao);
-const mare = () => P.mares[praia().mare_de];
+const regiao = (id = estado.regiao) => P.regioes.find(g => g.id === id);
+const daRegiao = (id = estado.regiao) => P.praias.filter(p => p.regiao === id);
+const mare = (p = praia()) => P.mares[p.mare_de];
 const idx = (h = estado.hora, d = estado.dia) => POR_DIA * d + h - PRIMEIRA;
 const quando = d => { const k = d - P.hoje; return k === 0 ? 'Hoje' : k === 1 ? 'Amanhã' : maiuscula(P.dias[d].semana); };
 const dias = () => P.dias.map((D, d) => [D, d]).filter(([, d]) => d >= P.hoje);
 
 function cores() {
-  const c = getComputedStyle(document.documentElement), h = n => { const x = c.getPropertyValue(n).trim(); return [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16) / 255); };
-  return { raso: h('--mar-raso'), meio: h('--mar-meio'), fundo: h('--mar-fundo'), espuma: [1, 1, 1] };
+  const c = getComputedStyle(document.documentElement), v = n => c.getPropertyValue(`--${n}`).trim(), rgb = x => { const h = x.length === 4 ? x.replace(/[0-9a-f]/gi, '$&$&') : x; return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); };
+  const escuro = document.documentElement.dataset.theme === 'dark', css = Object.fromEntries(['terra', 'areia', 'beira', 'mata', 'cidade', 'rua', 'rodovia', 'nome'].map(n => [n, v(n)]));
+  Object.assign(css, { raso: v('mar-raso'), fundo: v('mar-fundo') });
+  return { css, gl: { raso: rgb(css.raso), meio: rgb(v('mar-meio')), fundo: rgb(css.fundo), espuma: escuro ? [.72, .89, .96] : [1, 1, 1], flecha: rgb(v('swell')) } };
 }
 
 // Os trens que valem a pena desenhar: os que mais chegam à praia, sem a vaga curta.
@@ -76,121 +36,69 @@ function trensDaHora(p, i) {
   return bons.length ? bons : t.sort((a, b) => b.h - a.h).slice(0, 1);
 }
 
-const caminho = (pol, fx, fy) => pol.map(a => { let d = ''; for (let k = 0; k < a.length; k += 2) d += `${k ? 'L' : 'M'}${fx(a[k]).toFixed(1)} ${fy(a[k + 1]).toFixed(1)}`; return d + 'Z'; }).join('');
+// ---- mapa
 
-// ---- o mapa da região
-
-// Até onde o mapa vai antes de encostar no texto, que no computador fica à direita.
-const livre = w => w < 900 ? w : document.querySelector('.fala').offsetLeft - 44;
-
-// Enquadra as praias na parte livre da tela, com terra à esquerda para as etiquetas.
-function vistaGeral(w, h) {
-  const m = Object.values(mapas[estado.regiao].praias), cel = w < 900, lim = (c, f) => f(...m.map(p => p[c]));
-  const x0 = lim('x', Math.min), x1 = lim('x', Math.max), y0 = lim('y', Math.min), y1 = lim('y', Math.max), deitada = x1 - x0 > y1 - y0;
-  const e = cel ? (deitada ? 56 : 146) : Math.max(180, w * .15), d = cel ? w - 44 : livre(w) - 12, t = cel ? 40 : 64, b = cel ? (deitada ? 236 : 272) : h - 72;
-  const k = Math.min((d - e) / (x1 - x0 || 1), (b - t) / (y1 - y0 || 1)), y = (y0 + y1) / 2 + (t + b) / 2 / k;
-  return { x0: x0 - e / k, x1: x0 - e / k + w / k, y1: y, y0: y - h / k, k };
+function montaMapa(base, regioes) {
+  if (!temMapa()) { document.querySelector('.mapa').classList.add('sem'); return; }
+  const espaco = () => innerWidth >= 900 ? { top: 92, bottom: 46, left: 130, right: document.querySelector('.fala').offsetWidth + 90 } : { top: 96, bottom: 40, left: 66, right: 62 };
+  mapa = new Mapa($('mapa'), { base, regioes, praias: P.praias, cores: cores(), espaco, aoTocar: id => muda({ praia: id }) });
+  poe(document.querySelector('.ir'), ...Object.keys(P.estados).map(uf => botao({ 'data-uf': uf, 'aria-label': `Ver o litoral ${ESTADO[uf]}` }, () => mapa.voa(P.praias.filter(p => regiao(p.regiao).uf === uf), { maxZoom: 9.5 }), uf)));
+  const chao = foto => { mapa.camada(foto); poe(document.querySelector('.chao'), ...[['Mapa', false], ['Satélite', true]].map(([n, f]) => botao({ 'data-k': n, 'aria-pressed': f === foto }, () => chao(f), n))); };
+  chao(false);
+  poe($('chave'), seta(-45), 'pra onde a onda vai');
 }
 
-// Acha lugar para cada etiqueta sem cobrir as outras, os pontos vizinhos nem os fios.
-// Tenta em várias ordens e fica com o arranjo mais limpo.
-function arruma(ps, w, alto) {
-  const A = 32, opcoes = [0, -18, 18, -35, 35, -54, 54, -74, 74, -96, 96, -120, 120].flatMap(dy => [[-1, dy], [1, dy]]);
-  const caixa = (q, [lado, dy]) => ({ x: lado < 0 ? q.x - 13 - q.l : q.x + 13, y: q.y + dy - A / 2, l: q.l, ponta: lado < 0 ? q.x - 27 : q.x + 27 });
-  const dentro = (x, y, c, f) => x > c.x - f && x < c.x + c.l + f && y > c.y - f && y < c.y + A + f;
-  const fio = (q, c) => [.15, .3, .45, .6, .75, .9].map(t => [q.x + (c.ponta - q.x) * t, q.y + (c.y + A / 2 - q.y) * t]);
-  const corta = (q, c, k) => fio(q, c).some(([x, y]) => dentro(x, y, k, 1)), passa = (q, c, r) => fio(q, c).some(([x, y]) => Math.hypot(x - r.x, y - r.y) < 10);
-  const custo = (q, c, o) => {
-    const sai = Math.max(0, 6 - c.x) + Math.max(0, c.x + c.l - w + 6) + Math.max(0, 6 - c.y) + Math.max(0, c.y + A - alto);
-    let s = Math.abs(o[1]) * .7 + (o[0] > 0 ? 9 : 0) + (sai ? 400 + 40 * sai : 0);
-    for (const r of ps) if (r !== q) {
-      if (dentro(r.x, r.y, c, 7)) s += 160;
-      if (o[1] && passa(q, c, r)) s += 90;
-      if (!r.o) continue;
-      const lx = Math.min(c.x + c.l, r.c.x + r.c.l) - Math.max(c.x, r.c.x) + 4, ly = Math.min(c.y, r.c.y) + A - Math.max(c.y, r.c.y) + 4;
-      if (lx > 0 && ly > 0) s += 300 + lx * ly;
-      if (o[1] && corta(q, c, r.c) || r.o[1] && corta(r, r.c, c)) s += 120;
-    }
-    return s;
-  };
-  let melhor = null;
-  for (let ordem = 0; ordem < 2 * ps.length; ordem++) {
-    const fila = ps.map((_, i) => ps[(i + ordem) % ps.length]); if (ordem >= ps.length) fila.reverse();
-    for (const q of ps) q.o = null;
-    for (let volta = 0; volta < 4; volta++) for (const q of fila) {
-      let m = null; for (const o of opcoes) { const c = caixa(q, o), s = custo(q, c, o); if (!m || s < m.s) m = { s, o, c }; }
-      q.o = m.o; q.c = m.c;
-    }
-    const total = ps.reduce((s, q) => s + custo(q, q.c, q.o), 0);
-    if (!melhor || total < melhor.total) melhor = { total, r: ps.map(q => [q.o, q.c]) };
-  }
-  ps.forEach((q, i) => { [q.o, q.c] = melhor.r[i]; });
-  return melhor.total;
+function ondula() {
+  const i = idx(), t = {};
+  for (const g of P.regioes) t[g.id] = trensDaHora(g.id === estado.regiao ? praia() : acha(g.dias[estado.dia].melhor) || daRegiao(g.id)[0], i);
+  t[`praia:${estado.praia}`] = t[estado.regiao];
+  mapa?.ondula(t);
 }
 
-// Refaz mapa e etiquetas; só quando muda a região ou o tamanho da tela.
-function desenhaMar() {
-  const c = $('topo'), w = c.clientWidth, h = c.clientHeight, v = vistaGeral(w, h), m = mapas[estado.regiao], fx = x => (x - v.x0) * v.k, fy = y => (v.y1 - y) * v.k;
-  pinos = daRegiao().map(p => {
-    const b = el('button', { type: 'button', class: 'pino', 'data-k': p.id }, el('i'), p.nome);
-    b.onclick = () => vai({ praia: p.id });
-    return { p, b, x: fx(m.praias[p.id].x), y: fy(m.praias[p.id].y) };
-  });
-  poe($('pinos'), ...pinos.map(q => q.b));
-  for (const q of pinos) q.l = q.b.offsetWidth;
-  arruma(pinos, livre(w), w < 900 ? 300 : h - 24);
-  for (const q of pinos) { q.b.classList.toggle('esq', q.o[0] < 0); q.b.style.left = `${q.c.x}px`; q.b.style.top = `${q.c.y}px`; }
-  const s = $('terra'); s.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  s.replaceChildren(sv('path', { d: caminho(m.terra, fx, fy), fill: 'var(--terra)', stroke: 'var(--areia)', 'stroke-width': 2, 'stroke-linejoin': 'round' }),
-    ...pinos.filter(q => q.o[1]).map(q => sv('line', { x1: q.x, y1: q.y, x2: q.c.ponta, y2: q.c.y + 16, stroke: 'var(--papel)', 'stroke-width': 2.5 })),
-    ...pinos.map(q => sv('circle', { cx: q.x, cy: q.y, r: 5, fill: 'var(--forte)', stroke: 'var(--papel)', 'stroke-width': 2 })));
-  marGrande.mostra(v, cores());
+function pinos() {
+  mapa?.notas(Object.fromEntries(P.praias.map(p => { const v = p.nota[idx()]; return [p.id, { valor: v, nota: v == null ? '–' : n1(v), classe: v == null ? '' : `n${classe(v)}`, rotulo: `${p.nome}, ${estado.hora}h: ${v == null ? 'sem nota' : `nota ${n1(v)}, ${rotulo(v).toLowerCase()}`}` }]; })), estado.praia);
 }
 
-function pintaPinos() {
-  for (const { p, b } of pinos) {
-    const nota = p.nota[idx()], i = b.firstChild;
-    i.className = nota == null ? '' : `n${classe(nota)}`; i.textContent = nota == null ? '–' : n1(nota);
-    b.setAttribute('aria-pressed', p.id === estado.praia);
-    b.setAttribute('aria-label', `${p.nome}, ${estado.hora}h: ${nota == null ? 'sem nota' : `nota ${n1(nota)}, ${rotulo(nota).toLowerCase()}`}`);
-  }
-}
+// ---- topo
 
 function escolhas() {
-  poe($('regioes'), ...P.regioes.map(g => {
-    const m = acha(g.dias[estado.dia].melhor)?.dias[estado.dia], aqui = g.id === estado.regiao;
-    const b = el('button', { type: 'button', 'data-k': g.id, 'aria-pressed': aqui }, m ? el('i', { class: `n${classe(m.nota)}`, title: `melhor nota ${quando(estado.dia).toLowerCase()}` }, n1(m.nota)) : null, g.nome);
-    b.onclick = () => vai({ regiao: g.id });
-    return b;
-  }));
+  poe($('regioes'), ...P.regioes.map(g => { const m = acha(g.dias[estado.dia].melhor)?.dias[estado.dia]; return botao({ 'data-k': g.id, 'aria-pressed': g.id === estado.regiao }, () => { muda({ regiao: g.id }); mapa?.voa(daRegiao(g.id)); }, m ? el('i', { class: `n${classe(m.nota)}`, title: `melhor nota ${quando(estado.dia).toLowerCase()}` }, n1(m.nota)) : null, g.nome); }));
   const n = $('regioes'), b = n.querySelector('[aria-pressed="true"]');
   if (n.dataset.em !== estado.regiao) { n.dataset.em = estado.regiao; n.scrollTo({ left: b.offsetLeft - (n.clientWidth - b.offsetWidth) / 2 }); }
+  for (const x of document.querySelectorAll('.ir button')) x.setAttribute('aria-pressed', x.dataset.uf === regiao().uf);
   poe($('destaque'), ...Object.entries(P.estados).map(([uf, ds]) => {
     const p = acha(ds[estado.dia].melhor), j = p?.dias[estado.dia], q = quando(estado.dia).toLowerCase();
-    if (!j) return el('p', {}, `Sem previsão ${ESTADO[uf]} para ${q}.`);
-    const b = el('button', { type: 'button', 'data-k': uf }, el('span', {}, `Melhor ${ESTADO[uf]}, ${q}`), el('strong', {}, p.nome), el('i', { class: `n${classe(j.nota)}` }, n1(j.nota)), el('small', {}, `${maiuscula(horario(j))}, ${tamanho(j.hb)}`));
-    b.onclick = () => vai({ praia: p.id, hora: j.pico });
-    return b;
+    if (!j) return el('p', {}, `Sem previsão ${ESTADO[uf]} pra ${q}.`);
+    return botao({ 'data-k': uf }, () => { muda({ praia: p.id, hora: j.pico }); mapa?.voa(daRegiao()); }, el('span', {}, `Melhor ${ESTADO[uf]}, ${q}`), el('strong', {}, p.nome), el('i', { class: `n${classe(j.nota)}` }, n1(j.nota)), el('small', {}, `${maiuscula(horario(j))}, ${tamanho(j.hb)}`));
   }));
-}
-
-function sinais() {
-  const p = praia(), i = idx(), t = trensDaHora(p, i)[0], l = [];
-  if (t) l.push(el('li', {}, seta(t.dir + 180), `Swell ${rumo(t.dir)}, ${Math.round(t.tp)} s`));
-  if (p.kmh[i] != null) l.push(el('li', {}, seta(p.vdir[i] + 180), `Vento ${rumo(p.vdir[i])}, ${p.kmh[i]} km/h`));
-  $('sinais').replaceChildren(...l);
 }
 
 function fala() {
   const p = praia(), D = regiao().dias[estado.dia], j = p.dias[estado.dia], q = quando(estado.dia);
-  $('manchete').textContent = !j ? `${q} ainda sem previsão` : D.melhor === p.id ? D.manchete.replace('{quando}', q) : `${p.nome} ${q.toLowerCase()}: ${j.rotulo.toLowerCase()}, ${horario(j)}`;
+  const t = !j ? `${q} ainda sem previsão em ${p.nome}` : D.melhor === p.id ? D.manchete.replace('{quando}', q) : `${p.nome} ${q.toLowerCase()}: ${j.rotulo.toLowerCase()}, ${horario(j)}`, k = t.indexOf(p.nome);
+  $('manchete').replaceChildren(...(k < 0 ? [t] : [t.slice(0, k), el('span', {}, p.nome), t.slice(k + p.nome.length)]));
   $('frase').textContent = j ? j.texto : '';
-  $('hora').value = estado.hora;
-  $('hora-txt').textContent = `${estado.hora}h`;
-  $('hora').setAttribute('aria-valuetext', `${estado.hora} horas`);
+  $('hora').value = estado.hora; $('hora-txt').textContent = `${estado.hora}h`; $('hora').setAttribute('aria-valuetext', `${estado.hora} horas`);
   const partes = []; // trilho pintado com a nota de cada hora
-  for (let k = 0; k < POR_DIA; k++) { const n = p.nota[idx(PRIMEIRA + k)], c = n == null ? '#ffffff55' : `var(--n${classe(n)})`; partes.push(`${c} ${100 * k / POR_DIA}% ${100 * (k + 1) / POR_DIA}%`); }
+  for (let k = 0; k < POR_DIA; k++) { const n = p.nota[idx(PRIMEIRA + k)], c = n == null ? 'var(--linha)' : `var(--n${classe(n)})`; partes.push(`${c} ${100 * k / POR_DIA}% ${100 * (k + 1) / POR_DIA}%`); }
   $('hora').style.setProperty('--trilho', `linear-gradient(to right, ${partes.join(', ')})`);
+}
+
+// De onde vem a onda, pra onde ela vai e de que lado sopra o vento, com a praia no meio.
+const bate = a => a < 22 ? 'bate de frente na praia' : a < 50 ? 'entra meio de lado' : a < 85 ? 'entra bem de lado' : 'passa quase sem entrar';
+function bussola() {
+  const p = praia(), i = idx(), t = trensDaHora(p, i)[0], tipo = p.vento[i] == null ? null : P.ventos[p.vento[i]], C = 54, R = 42;
+  const pt = (g, r, lado = 0) => { const a = (g - 90) * Math.PI / 180; return [C + r * Math.cos(a) - lado * Math.sin(a), C + r * Math.sin(a) + lado * Math.cos(a)].map(v => v.toFixed(1)).join(' '); };
+  const flecha = (g, de, ate, lado, cor) => { const d = `M${pt(g, de, lado)}L${pt(g, ate, lado)}M${pt(g, ate + 9, lado - 7)}L${pt(g, ate, lado)}L${pt(g, ate + 9, lado + 7)}`; return [['var(--cartao)', 9], [cor, 4.5]].map(([s, w]) => sv('path', { d, fill: 'none', stroke: s, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })); };
+  const juntas = t && tipo && angulo(t.dir, p.vdir[i]) < 32 ? 8 : 0;
+  poe($('bussola'), sv('svg', { viewBox: '0 0 108 108', role: 'img', 'aria-label': `${p.nome} olha pra ${rumo(p.olha)}.${t ? ` Ondulação de ${rumo(t.dir)}.` : ''}${tipo ? ` Vento ${rumo(p.vdir[i])}.` : ''}` },
+    sv('circle', { cx: C, cy: C, r: R, fill: 'var(--mar-meio)' }), sv('path', { d: `M${pt(p.olha + 90, R)}A${R} ${R} 0 0 1 ${pt(p.olha - 90, R)}Z`, fill: 'var(--terra)' }),
+    sv('path', { d: `M${pt(p.olha + 90, R)}L${pt(p.olha - 90, R)}`, stroke: 'var(--areia)', 'stroke-width': 5 }), sv('circle', { cx: C, cy: C, r: R, fill: 'none', stroke: 'var(--linha)', 'stroke-width': 1.5 }),
+    sv('text', { x: C, y: 9, 'text-anchor': 'middle' }, 'N'), ...(t ? flecha(t.dir, R + 5, 5, juntas, 'var(--swell)') : []), ...(tipo ? flecha(p.vdir[i], R + 8, 16, -juntas, 'var(--vento)') : [])));
+  const l = [];
+  if (t) l.push(el('li', {}, seta(t.dir + 180, 'var(--swell)'), el('b', {}, `Ondulação de ${rumo(t.dir)}, ${Math.round(t.tp)} s`), el('span', {}, `Vai pra ${rumo((t.dir + 180) % 360)} e ${bate(angulo(t.dir, p.olha))}`)));
+  if (tipo) l.push(el('li', {}, seta(p.vdir[i] + 180, 'var(--vento)'), el('b', {}, `Vento ${rumo(p.vdir[i])}, ${p.kmh[i]} km/h`), el('span', {}, maiuscula(LADO[tipo]))));
+  $('sinais').replaceChildren(...l);
 }
 
 // ---- as tabelas da semana
@@ -200,68 +108,91 @@ const cabecalho = () => el('thead', {}, el('tr', {}, el('td'), ...dias().map(([D
 function celula(p, d, chave, extra, abre) {
   const j = p?.dias[d];
   if (!j) return el('td', {}, '–');
-  const b = el('button', { type: 'button', 'data-k': chave, class: `n${classe(j.nota)}`, 'aria-pressed': p.id === estado.praia && d === estado.dia, 'aria-label': `${p.nome}, ${quando(d).toLowerCase()}, dia ${+P.dias[d].data.slice(8)}: nota ${n1(j.nota)}, ${j.rotulo.toLowerCase()}, ${horario(j)}` }, n1(j.nota), extra ? el('small', {}, extra) : null);
-  b.onclick = () => abre({ praia: p.id, dia: d, hora: j.pico });
-  return el('td', {}, b);
+  return el('td', {}, botao({ 'data-k': chave, class: `n${classe(j.nota)}`, 'aria-pressed': p.id === estado.praia && d === estado.dia, 'aria-label': `${p.nome}, ${quando(d).toLowerCase()}, dia ${+P.dias[d].data.slice(8)}: nota ${n1(j.nota)}, ${j.rotulo.toLowerCase()}, ${horario(j)}` }, () => abre({ praia: p.id, dia: d, hora: j.pico }), n1(j.nota), extra ? el('small', {}, extra) : null));
 }
+const olhaNoMapa = novo => { muda(novo); if (mapa && !mapa.aVista(praia())) mapa.voa(daRegiao()); };
+const sobe = () => $('topo').scrollIntoView({ behavior: calmo() ? 'auto' : 'smooth' });
 
 function semana() {
   const g = regiao(), juntos = []; // dias seguidos com a mesma confiança viram um trecho só
   for (const [, d] of dias()) { const c = g.dias[d].confianca; if (juntos.at(-1)?.[0] === c) juntos.at(-1)[1]++; else juntos.push([c, 1]); }
   $('t-semana').textContent = `A semana ${g.em}`;
-  $('ajuda').textContent = `Nota da melhor janela de cada dia, de 0 a 10. Toque numa nota para abrir.${g.uf === 'SP' ? ' Aqui ela é estimativa: a régua foi feita para o mar do Espírito Santo.' : ''}`;
+  $('ajuda').textContent = `Nota da melhor janela de cada dia, de 0 a 10. Toque numa nota pra abrir.${g.uf === 'SP' ? ' Em SP ela é estimativa: a régua foi feita pro mar do Espírito Santo.' : ''}`;
   poe($('semana'), cabecalho(),
-    el('tbody', {}, ...daRegiao().map(p => el('tr', {}, el('th', { scope: 'row' }, p.nome, p.camera ? el('span', { class: 'tem', title: 'tem câmera ao vivo' }, icone('camera'), el('span', { class: 'so-leitor' }, ', tem câmera ao vivo')) : null), ...dias().map(([, d]) => celula(p, d, `${p.id}-${d}`, null, vai))))),
+    el('tbody', {}, ...daRegiao().map(p => el('tr', {}, el('th', { scope: 'row' }, p.nome, p.camera ? el('span', { class: 'tem', title: 'tem câmera' }, icone('camera'), el('span', { class: 'so-leitor' }, ', tem câmera')) : null), ...dias().map(([, d]) => celula(p, d, `${p.id}-${d}`, null, olhaNoMapa))))),
     el('tfoot', {}, el('tr', {}, el('th', { scope: 'row' }, 'Confiança'), ...juntos.map(([c, n]) => el('td', { colspan: n }, el('span', {}, c))))));
   poe($('litoral'), cabecalho(), el('tbody', {}, ...P.regioes.map(r => el('tr', {}, el('th', { scope: 'row' }, r.nome),
-    ...dias().map(([, d]) => { const p = acha(r.dias[d].melhor); return celula(p, d, `${r.id}-${d}`, p?.nome, n => { vai(n); $('topo').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }); })))));
+    ...dias().map(([, d]) => { const p = acha(r.dias[d].melhor); return celula(p, d, `${r.id}-${d}`, p?.nome, n => { olhaNoMapa(n); sobe(); }); })))));
 }
 
 const legenda = () => $('legenda').replaceChildren(...ROTULOS.map(([l, r], k) => el('li', {}, el('i', { class: `n${k}` }), `${r} (${k === 0 ? 'até 2' : k === 5 ? '9 ou mais' : `${String(ROTULOS[k - 1][0]).replace('.', ',')} a ${String(l).replace('.', ',')}`})`)));
 
+function minhas() {
+  const l = conta.favoritas().map(acha).filter(Boolean);
+  $('minhas').hidden = !l.length;
+  poe($('favoritas'), ...l.map(p => { const j = p.dias[estado.dia]; return botao({ class: 'cartao', 'data-k': p.id }, () => { muda({ praia: p.id, hora: j?.pico }); mapa?.voa(daRegiao()); sobe(); }, el('strong', {}, p.nome), j ? el('i', { class: `n${classe(j.nota)}` }, n1(j.nota)) : null, el('small', {}, j ? `${quando(estado.dia)}, ${horario(j)}, ${tamanho(j.hb)}` : 'Sem previsão')); }));
+}
+
 // ---- a praia escolhida
 
 function cabeca() {
-  const p = praia(), j = p.dias[estado.dia], D = P.dias[estado.dia], S = regiao().dias[estado.dia];
+  const p = praia(), j = p.dias[estado.dia], D = P.dias[estado.dia], S = regiao().dias[estado.dia], tem = conta.favoritas().includes(p.id);
   $('t-praia').textContent = `${p.nome}, ${quando(estado.dia).toLowerCase()} ${+D.data.slice(8)}`;
-  $('resumo').textContent = `${p.cidade}. ${j ? `Melhor janela ${horario(j)}, nota ${n1(j.nota)} (${j.rotulo.toLowerCase()}). ${j.vento_dia} Sol das ${relogio(S.nasce)} às ${relogio(S.poe)}${D.sizigia ? `, lua ${D.fase}: maré de amplitude maior` : ''}.` : 'Sem previsão para este dia.'}`;
-  $('contar').href = `${REPO}?${new URLSearchParams({ template: 'sessao.yml', title: `${p.nome}, ${D.data}`, praia: `${p.nome}, ${p.cidade}`, quando: `${D.data}, ${estado.hora}h`, previsto: p.nota[idx()] == null ? '' : `nota ${n1(p.nota[idx()])}, ${tamanho(p.hb[idx()])}, ${rumo(p.dir[idx()])} ${n1(p.tpd[idx()])} s, vento ${rumo(p.vdir[idx()])} ${p.kmh[idx()]} km/h` })}`;
+  $('resumo').textContent = `${p.cidade}. ${j ? `Melhor janela ${horario(j)}, nota ${n1(j.nota)} (${j.rotulo.toLowerCase()}). ${j.vento_dia} Sol das ${relogio(S.nasce)} às ${relogio(S.poe)}${D.sizigia ? `, lua ${D.fase}: a maré varia mais` : ''}.` : 'Sem previsão pra esse dia.'}`;
+  poe($('acoes'), botao({ class: 'simples', 'data-k': 'favorita', 'aria-pressed': tem }, () => conta.favorita(p.id), icone('estrela', tem), tem ? 'Minha praia' : 'Guardar'),
+    mapa ? botao({ class: 'simples', 'data-k': 'perto' }, () => { mapa.aproxima(p); sobe(); }, icone('mapa'), 'Ver de perto no mapa') : null,
+    botao({ class: 'simples', 'data-k': 'manda' }, manda, icone('manda'), 'Mandar pra galera'));
+}
+async function manda(ev) {
+  const b = ev.currentTarget, u = new URL(location.href); u.hash = estado.praia;
+  const dados = { title: 'Dá Pra Cair', text: $('manchete').textContent, url: u.href };
+  try { if (navigator.share) await navigator.share(dados); else { await navigator.clipboard.writeText(`${dados.text}\n${dados.url}`); b.lastChild.textContent = 'Link copiado'; setTimeout(cabeca, 1800); } } catch { /* a pessoa desistiu */ }
 }
 
-// A imagem só carrega quando alguém pede: nada de fora entra na página antes do toque.
+const embute = c => c.tipo === 'windy' ? `https://webcams.windy.com/webcams/public/embed/player/${c.id}/day` : `https://www.youtube-nocookie.com/embed/${c.video ? `${c.video}?` : `live_stream?channel=${c.canal}&`}autoplay=1&mute=1&playsinline=1&rel=0`;
+const quadro = (p, extra = {}) => el('iframe', { src: embute(p.camera), title: `Câmera em ${p.nome}`, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', referrerpolicy: 'strict-origin-when-cross-origin', ...extra });
+
+// O vídeo só carrega quando alguém pede.
 function camera() {
   const p = praia(), c = p.camera, caixa = $('camera');
   if (caixa.dataset.praia === p.id) return;
   caixa.dataset.praia = p.id;
   if (!c) return caixa.replaceChildren();
   if (c.tipo === 'link') return poe(caixa, el('a', { class: 'botao', href: c.url, target: '_blank', rel: 'noopener' }, icone('camera'), `Ver câmera (${c.dono})`, icone('sai')));
-  const src = c.tipo === 'windy' ? `https://webcams.windy.com/webcams/public/embed/player/${c.id}/day`
-    : `https://www.youtube-nocookie.com/embed/${c.video ? `${c.video}?` : `live_stream?channel=${c.canal}&`}autoplay=1&mute=1&playsinline=1&rel=0`;
-  const abre = el('button', { type: 'button', class: 'botao', 'data-k': 'abre' }, icone('camera'), c.tipo === 'windy' ? 'Ver a câmera de hoje' : 'Ver a câmera ao vivo');
-  abre.onclick = () => {
+  poe(caixa, botao({ class: 'botao', 'data-k': 'abre' }, () => {
     const a = agoraLa(), i = POR_DIA * P.hoje + a.hora - PRIMEIRA, vale = P.dias[P.hoje].data === a.data && a.hora >= PRIMEIRA && a.hora <= ULTIMA && p.nota[i] != null;
-    const fecha = el('button', { type: 'button', class: 'simples' }, 'Fechar câmera'); fecha.onclick = () => { delete caixa.dataset.praia; camera(); caixa.querySelector('button')?.focus(); };
-    caixa.replaceChildren(el('figure', { class: 'ao-vivo' },
-      el('div', { class: 'tela' }, el('iframe', { src, title: `Câmera em ${p.nome}`, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: '', referrerpolicy: 'strict-origin-when-cross-origin' })),
-      el('figcaption', {}, el('span', {}, vale ? `Para agora, às ${a.hora}h, a conta dá ondas de ${tamanho(p.hb[i])} e vento ${rumo(p.vdir[i])} de ${p.kmh[i]} km/h. Bate com a imagem? ` : '', `Câmera: ${c.dono}. `, el('a', { href: c.url, target: '_blank', rel: 'noopener' }, 'Se não abrir aqui, veja lá'), '.'), fecha)));
-  };
-  poe(caixa, abre);
+    const fecha = botao({ class: 'simples' }, () => { delete caixa.dataset.praia; camera(); caixa.querySelector('button')?.focus(); }, 'Fechar câmera');
+    caixa.replaceChildren(el('figure', { class: 'ao-vivo' }, el('div', { class: 'tela' }, quadro(p)),
+      el('figcaption', {}, el('span', {}, vale ? `Pra agora, ${a.hora}h, a conta dá onda de ${tamanho(p.hb[i])} e vento ${rumo(p.vdir[i])} de ${p.kmh[i]} km/h. Bate com a imagem? ` : '', `Câmera: ${c.dono}. `, el('a', { href: c.url, target: '_blank', rel: 'noopener' }, 'Se não abrir aqui, veja lá'), '.'), fecha)));
+  }, icone('camera'), c.tipo === 'windy' ? 'Ver a câmera de hoje' : 'Ver a câmera ao vivo'));
+}
+
+// Todas as câmeras, começando pelas da região aberta. As que não deixam mostrar aqui viram link.
+function cameras() {
+  const peso = p => p.regiao === estado.regiao ? 0 : regiao(p.regiao).uf === regiao().uf ? 1 : 2, l = P.praias.filter(p => p.camera).sort((a, b) => peso(a) - peso(b)), agora = POR_DIA * P.hoje + Math.min(ULTIMA, Math.max(PRIMEIRA, agoraLa().hora)) - PRIMEIRA;
+  poe($('lista-cameras'), ...l.filter(p => p.camera.tipo !== 'link').map(p => {
+    const c = p.camera, v = p.nota[agora], pe = el('span', {}, el('b', {}, p.nome), el('small', {}, `Imagem: ${c.dono}`), v == null ? null : el('i', { class: `n${classe(v)}`, title: 'nota agora' }, n1(v)));
+    if (c.tipo === 'windy') return el('div', { class: 'cam' }, el('span', {}, quadro(p, { loading: 'lazy' })), pe);
+    const tela = el('span', {}, el('em', {}, 'ao vivo'), c.video ? el('img', { src: `https://i.ytimg.com/vi/${c.video}/hqdefault_live.jpg`, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : icone('camera'));
+    return botao({ class: 'cam', 'aria-label': `Tocar a câmera de ${p.nome}` }, ev => ev.currentTarget.replaceWith(el('div', { class: 'cam' }, el('span', {}, quadro(p)), pe)), tela, pe);
+  }));
+  poe($('links-cameras'), ...l.filter(p => p.camera.tipo === 'link').map(p => el('a', { class: 'simples', href: p.camera.url, target: '_blank', rel: 'noopener', title: p.camera.dono }, icone('camera'), p.nome, icone('sai'))));
 }
 
 function leitura() {
   const p = praia(), i = idx(), nota = p.nota[i], c = $('leitura');
-  if (nota == null) { c.replaceChildren(el('b', {}, `${estado.hora}h`), 'Sem previsão completa para esta hora'); return; }
+  if (nota == null) { c.replaceChildren(el('b', {}, `${estado.hora}h`), 'Falta dado pra essa hora'); return; }
   c.replaceChildren(el('b', {}, `${estado.hora}h: nota ${n1(nota)}, ${rotulo(nota).toLowerCase()}`),
-    `${tamanho(p.hb[i])}, ${corpo(p.hb[i])}. Vento ${rumo(p.vdir[i])} ${LADO[P.ventos[p.vento[i]]]}, ${p.kmh[i]} km/h. Maré ${n1(mare().nivel[i])} m, ${mare().enche[i] ? 'enchendo' : 'secando'}.`);
+    `${tamanho(p.hb[i])}, série ${corpo(p.hb[i])}. Vento ${rumo(p.vdir[i])}, ${p.kmh[i]} km/h, ${FAIXA_VENTO[P.ventos[p.vento[i]]]}. Maré ${n1(mare().nivel[i])} m, ${mare().enche[i] ? 'enchendo' : 'secando'}.`);
 }
 
 function grafico() {
   const alvo = $('grafico'), W = alvo.clientWidth, p = praia(), d = estado.dia, no = P.nos[p.no], j = p.dias[d];
   const horas = Array.from({ length: POR_DIA }, (_, k) => PRIMEIRA + k), e = 30, dirMar = 6, faixa = (W - e - dirMar) / horas.length, cx = h => e + (h - PRIMEIRA + .5) * faixa;
-  const hOnda = 158, yOnda = 26, yVento = yOnda + hOnda + 34, yMare = yVento + 92, hMare = 84, H = yMare + hMare + 34;
+  const hOnda = 158, yOnda = 26, ySwell = yOnda + hOnda + 34, yVento = ySwell + 74, yMare = yVento + 92, hMare = 84, H = yMare + hMare + 34;
   const vals = horas.flatMap(h => [p.hb[idx(h, d)], no.total[idx(h, d)]]).filter(v => v != null), topo = Math.max(1, Math.ceil((Math.max(...vals, 0) + .12) * 2) / 2), y = v => yOnda + hOnda * (1 - v / topo);
-  const s = sv('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': `Onda, vento e maré hora a hora em ${p.nome}. Os mesmos números estão na tabela abaixo.` });
-  if (j) s.append(sv('rect', { x: cx(j.ini) - faixa / 2, y: yOnda - 4, width: (j.fim - j.ini + 1) * faixa, height: H - yOnda - 18, rx: 6, class: 'janela' }));
+  const s = sv('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': `Onda, ondulação, vento e maré hora a hora em ${p.nome}. Os mesmos números estão na tabela abaixo.` });
+  if (j) s.append(sv('rect', { x: cx(j.ini) - faixa / 2, y: yOnda - 4, width: (j.fim - j.ini + 1) * faixa, height: H - yOnda - 18, rx: 8, class: 'janela' }));
   const mira = sv('line', { class: 'mira', y1: yOnda - 4, y2: H - 20 }); s.append(mira);
   s.append(sv('text', { x: 0, y: 13, class: 'titulo' }, 'Onda na praia (barra) e no mar aberto (linha), m'));
   for (let v = 0; v <= topo + .01; v += topo > 3 ? 1 : .5) s.append(sv('line', { x1: e, x2: W, y1: y(v), y2: y(v), class: 'grade' }), sv('text', { x: e - 7, y: y(v) + 4.5, 'text-anchor': 'end' }, v ? n1(v) : '0'));
@@ -280,16 +211,18 @@ function grafico() {
     const fim = mar.slice(-5), alto = Math.max(...fim.map(h => no.total[idx(h, d)])), livre = Math.max(...fim.map(h => p.hb[idx(h, d)] ?? 0)) < alto - .05;
     if (livre) s.append(sv('text', { x: W - 2, y: y(alto) - 9, 'text-anchor': 'end' }, 'mar aberto'));
   }
+  const flecha = (x, yy, graus, cor) => sv('path', { d: 'M0 8V-7M-5 -2L0 -8L5 -2', transform: `translate(${x} ${yy}) rotate(${graus})`, fill: 'none', stroke: cor, 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  // ondulação: a seta aponta pra onde a onda vai
+  s.append(sv('text', { x: 0, y: ySwell - 6, class: 'titulo' }, 'Ondulação: pra onde vai e período, s'));
+  for (const h of horas) { const i = idx(h, d); if (p.dir[i] != null && p.tpd[i] != null) s.append(flecha(cx(h), ySwell + 14, p.dir[i] + 180, 'var(--swell)'), sv('text', { x: cx(h), y: ySwell + 42, 'text-anchor': 'middle' }, String(Math.round(p.tpd[i])))); }
   // vento
   s.append(sv('text', { x: 0, y: yVento - 6, class: 'titulo' }, 'Vento, km/h'));
   let ini = null, tipo = null;
-  const fecha = ate => { if (tipo == null) return; const a = cx(ini) - faixa / 2 + 2, b = cx(ate) + faixa / 2 - 2; s.append(sv('line', { x1: a, x2: b, y1: yVento + 52, y2: yVento + 52, stroke: 'var(--tinta2)', 'stroke-width': 2, 'stroke-linecap': 'round' })); if (b - a > 7.2 * tipo.length) s.append(sv('text', { x: (a + b) / 2, y: yVento + 68, 'text-anchor': 'middle' }, tipo)); };
+  const fecha = ate => { if (tipo == null) return; const a = cx(ini) - faixa / 2 + 2, b = cx(ate) + faixa / 2 - 2; s.append(sv('line', { x1: a, x2: b, y1: yVento + 52, y2: yVento + 52, stroke: 'var(--vento)', 'stroke-width': 2, 'stroke-linecap': 'round' })); if (b - a > 7.2 * tipo.length) s.append(sv('text', { x: (a + b) / 2, y: yVento + 68, 'text-anchor': 'middle' }, tipo)); };
   for (const h of horas) {
     const i = idx(h, d), t = p.vento[i] == null ? null : FAIXA_VENTO[P.ventos[p.vento[i]]];
     if (t !== tipo) { fecha(h - 1); ini = h; tipo = t; }
-    if (t == null) continue;
-    s.append(sv('path', { d: 'M0 8V-7M-5 -2L0 -8L5 -2', transform: `translate(${cx(h)} ${yVento + 14}) rotate(${p.vdir[i] + 180})`, fill: 'none', stroke: 'var(--tinta)', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
-      sv('text', { x: cx(h), y: yVento + 42, 'text-anchor': 'middle' }, String(p.kmh[i])));
+    if (t != null) s.append(flecha(cx(h), yVento + 14, p.vdir[i] + 180, 'var(--vento)'), sv('text', { x: cx(h), y: yVento + 42, 'text-anchor': 'middle' }, String(p.kmh[i])));
   }
   fecha(ULTIMA);
   // maré: entre uma virada e outra a curva é quase um cosseno
@@ -307,7 +240,7 @@ function grafico() {
   const marca = sv('text', { y: H - 6, 'text-anchor': 'middle', class: 'escolhida' }); s.append(marca);
   grafico.mira = () => { const x = cx(estado.hora); mira.setAttribute('x1', x); mira.setAttribute('x2', x); marca.setAttribute('x', x); marca.textContent = `${estado.hora}h`; for (const [h, t] of rotulos) t.style.display = Math.abs(h - estado.hora) <= (faixa > 30 ? 0 : 1) ? 'none' : ''; };
   grafico.mira();
-  const pega = ev => { const r = s.getBoundingClientRect(), h = Math.min(ULTIMA, Math.max(PRIMEIRA, Math.floor((ev.clientX - r.left - e) / faixa) + PRIMEIRA)); if (h !== estado.hora) vai({ hora: h }); };
+  const pega = ev => { const r = s.getBoundingClientRect(), h = Math.min(ULTIMA, Math.max(PRIMEIRA, Math.floor((ev.clientX - r.left - e) / faixa) + PRIMEIRA)); if (h !== estado.hora) muda({ hora: h }); };
   s.addEventListener('pointerdown', pega); s.addEventListener('pointermove', ev => { if (ev.pointerType === 'mouse' || ev.buttons) pega(ev); });
   alvo.replaceChildren(s);
 }
@@ -321,31 +254,33 @@ function tabela() {
   $('tabela').replaceChildren(el('thead', {}, el('tr', {}, ...['Hora', 'Nota', 'Onda na praia', 'Ondulação', 'Mar aberto', 'Vento', 'Maré'].map(t => el('th', { scope: 'col' }, t)))), el('tbody', {}, ...linhas));
 }
 
-// O mapa de perto usa quilômetros a partir do meio da praia.
+const caminho = (pol, fx, fy) => pol.map(a => { let d = ''; for (let k = 0; k < a.length; k += 2) d += `${k ? 'L' : 'M'}${fx(a[k]).toFixed(1)} ${fy(a[k + 1]).toFixed(1)}`; return d + 'Z'; }).join('');
+
+// O desenho da praia de perto usa quilômetros a partir do meio dela.
 function perto() {
-  const p = praia(), m = mapas[p.regiao].praias[p.id], i = idx(), S = $('mar-perto').clientWidth || 400, v = { x0: m.vx - m.meia, x1: m.vx + m.meia, y0: m.vy - m.meia, y1: m.vy + m.meia }, k = S / (2 * m.meia), fx = x => (x - v.x0) * k, fy = y => (v.y1 - y) * k;
+  const p = praia(), m = detalhe[p.id], i = idx();
+  if (!m) return;
+  const S = $('mar-perto').clientWidth || 400, v = { x0: m.vx - m.meia, x1: m.vx + m.meia, y0: m.vy - m.meia, y1: m.vy + m.meia }, k = S / (2 * m.meia), fx = x => (x - v.x0) * k, fy = y => (v.y1 - y) * k;
   if (marPerto?.id !== p.id) { marPerto = marPerto || {}; marPerto.id = p.id; marPerto.mar = marPerto.mar ? marPerto.mar.troca(m.fundo) : new Mar($('mar-perto'), m.fundo, undefined, 18); marPerto.trens = ''; }
   const trens = trensDaHora(p, i), chave = JSON.stringify(trens.slice(0, 2)), s = $('terra-perto');
-  marPerto.mar.mostra(v, cores());
+  marPerto.mar.mostra(v, cores().gl);
   if (chave !== marPerto.trens) { marPerto.trens = chave; marPerto.mar.ondula(trens); }
   s.setAttribute('viewBox', `0 0 ${S} ${S}`);
   let areia = ''; for (let a = 0; a < m.areia.length; a += 2) areia += `${a ? 'L' : 'M'}${fx(m.areia[a]).toFixed(1)} ${fy(m.areia[a + 1]).toFixed(1)}`;
-  s.replaceChildren(sv('path', { d: caminho(m.terra, fx, fy), fill: 'var(--terra)', stroke: 'var(--areia)', 'stroke-width': 2, 'stroke-linejoin': 'round' }), sv('path', { d: areia, fill: 'none', stroke: 'var(--areia)', 'stroke-width': 8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-  const bx = fx(0), by = fy(0);
-  if (p.kmh[i] != null) { // três flechas atravessando a praia no rumo do vento
-    const a = (p.vdir[i] + 180) * Math.PI / 180, ux = Math.sin(a), uy = -Math.cos(a), g = 16 + Math.min(34, p.kmh[i]) * .9;
-    for (const o of [-34, 0, 34]) {
-      const x = bx - uy * o, y = by + ux * o, d = `M${x - ux * g} ${y - uy * g}L${x + ux * g} ${y + uy * g}M${x + ux * (g - 9) - uy * 7} ${y + uy * (g - 9) + ux * 7}L${x + ux * g} ${y + uy * g}L${x + ux * (g - 9) + uy * 7} ${y + uy * (g - 9) - ux * 7}`;
-      s.append(sv('path', { d, fill: 'none', stroke: '#fff', 'stroke-width': 6.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }), sv('path', { d, fill: 'none', stroke: 'var(--flecha)', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-    }
-  }
+  s.replaceChildren(sv('path', { d: caminho(m.terra, fx, fy), fill: 'var(--terra)', stroke: 'var(--beira)', 'stroke-width': 2, 'stroke-linejoin': 'round' }), sv('path', { d: areia, fill: 'none', stroke: 'var(--areia)', 'stroke-width': 9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+  const bx = fx(0), by = fy(0), flecha = (x, y, graus, g, cor) => { const a = graus * Math.PI / 180, ux = Math.sin(a), uy = -Math.cos(a), d = `M${x - ux * g} ${y - uy * g}L${x + ux * g} ${y + uy * g}M${x + ux * (g - 9) - uy * 7} ${y + uy * (g - 9) + ux * 7}L${x + ux * g} ${y + uy * g}L${x + ux * (g - 9) + uy * 7} ${y + uy * (g - 9) - ux * 7}`; return [['var(--cartao)', 7], [cor, 3.4]].map(([c, w]) => sv('path', { d, fill: 'none', stroke: c, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })); };
+  if (p.kmh[i] != null) { const a = (p.vdir[i] + 180) * Math.PI / 180; for (const o of [-34, 0, 34]) s.append(...flecha(bx + Math.cos(a) * o, by + Math.sin(a) * o, p.vdir[i] + 180, 16 + Math.min(34, p.kmh[i]) * .9, 'var(--vento)')); }
   s.append(sv('text', { x: S - 12, y: 24, 'text-anchor': 'end' }, 'N ↑'));
   const t = trens[0], tipo = p.vento[i] == null ? null : P.ventos[p.vento[i]];
-  s.setAttribute('aria-label', `Mapa de ${p.nome} às ${estado.hora}h`);
+  s.setAttribute('aria-label', `Desenho de ${p.nome} às ${estado.hora}h`);
   $('legenda-perto').textContent = [`${p.nome} às ${estado.hora}h.`,
-    t && p.entra[i] != null ? `Linhas brancas: cristas da ondulação de ${rumo(p.dir[i])}, que chega à areia com ${p.entra[i]}% da altura de mar aberto.` : null,
-    tipo ? `Flechas: vento ${rumo(p.vdir[i])}, que aqui sopra ${LADO[tipo]}.` : 'Sem dado de vento para esta hora.',
-    `A praia olha para ${rumo(p.olha)}.`].filter(Boolean).join(' ');
+    t && p.entra[i] != null ? `Linhas brancas: a ondulação de ${rumo(p.dir[i])} dobrando pra entrar. Chega na areia com ${p.entra[i]}% da altura de mar aberto.` : null,
+    tipo ? `Flechas laranja: vento ${rumo(p.vdir[i])}, aqui ${LADO[tipo]}.` : 'Sem dado de vento pra essa hora.', `A praia olha pra ${rumo(p.olha)}.`].filter(Boolean).join(' ');
+}
+async function abrePraia(id) {
+  try { detalhe[id] ||= await fetch(`dados/mapa/${id}.json`, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Error(`${id}: ${r.status}`); return r.json(); }); } catch (e) { console.error(e); return; }
+  if (id !== estado.praia) return;
+  mapa?.praia(id, detalhe[id]); ondula(); perto();
 }
 
 function detalhes() {
@@ -355,16 +290,15 @@ function detalhes() {
   if (nota != null) {
     const tipo = P.ventos[p.vento[i]], q = Object.fromEntries(Object.entries(p.partes).map(([k, v]) => [k, v[i]]));
     const frases = {
-      tamanho: ['Tamanho', `${tamanho(hb)}, ${corpo(hb)} nas séries`],
-      periodo: ['Período médio', `${Math.round(tp)} s, ${tp < 7 ? 'curto: onda sem força' : tp < 9.5 ? 'o comum daqui' : tp < 11.5 ? 'bom para esta costa' : 'longo: onda com força'}`],
-      vento: ['Vento', `${p.kmh[i]} km/h, ${LADO[tipo]}`],
-      mare: ['Maré', `${n1(mare().nivel[i])} m, ${mare().enche[i] ? 'enchendo' : 'secando'}`],
+      tamanho: ['Tamanho', `${tamanho(hb)}, série ${corpo(hb)}`],
+      periodo: ['Período médio', `${Math.round(tp)} s, ${tp < 7 ? 'curto: onda sem força' : tp < 9.5 ? 'o comum daqui' : tp < 11.5 ? 'bom pra esta costa' : 'longo: onda com força'}`],
+      vento: ['Vento', `${p.kmh[i]} km/h, ${LADO[tipo]}`], mare: ['Maré', `${n1(mare().nivel[i])} m, ${mare().enche[i] ? 'enchendo' : 'secando'}`],
     };
-    poe($('porque'), ...Object.entries(q).filter(([, v]) => v != null).map(([k, v]) => { const b = el('i'); b.style.width = `${100 * v / p.maximo[k]}%`; return el('div', { class: 'parcela' }, el('b', {}, frases[k][0]), el('span', {}, `${n1(v)} de ${n1(p.maximo[k]).replace(',0', '')}`), el('div', { class: 'barra' }, b), el('small', {}, frases[k][1])); }),
-      p.teto[i] ? el('p', { class: 'aviso' }, `A soma daria mais, mas a nota para aqui: ${p.teto[i]}.`) : null);
-  } else $('porque').replaceChildren(el('p', {}, 'Falta vento ou onda para esta hora.'));
+    poe($('porque'), ...Object.entries(q).filter(([, v]) => v != null).map(([k, v]) => { const b = el('i'); b.style.width = `${100 * v / p.maximo[k]}%`; return el('div', { class: 'parcela' }, el('b', {}, frases[k][0]), el('span', {}, `${n1(v)} de ${n1(p.maximo[k]).replace(',0', '')}`), el('div', { class: 'medida' }, b), el('small', {}, frases[k][1])); }),
+      p.teto[i] ? el('p', { class: 'aviso' }, `A soma daria mais, mas a nota trava aqui: ${p.teto[i]}.`) : null);
+  } else $('porque').replaceChildren(el('p', {}, 'Falta vento ou onda nessa hora.'));
   const t = P.nos[p.no].trens.map((s, j) => s[i] && { h: s[i][0], tp: s[i][1], dir: s[i][2], hb: p.chega[j][i] || 0, vaga: j === 2 }).filter(Boolean).filter(x => x.h >= .05).sort((a, b) => b.hb - a.hb);
-  poe($('trens'), ...t.map(x => el('div', { class: 'trem' }, seta(x.dir + 180), el('b', {}, `${x.vaga ? 'Vaga do vento' : 'Ondulação'} de ${rumo(x.dir)}, ${Math.round(x.tp)} s`), el('span', {}, x.hb < .12 ? `${n1(x.h)} m lá fora, só mexe o mar` : `${n1(x.h)} m lá fora, quebra com ${n1(x.hb)} m`))), t.length ? null : el('p', {}, 'Sem dado para esta hora.'));
+  poe($('trens'), ...t.map(x => el('div', { class: 'trem' }, seta(x.dir + 180), el('b', {}, `${x.vaga ? 'Vaga do vento' : 'Ondulação'} de ${rumo(x.dir)}, ${Math.round(x.tp)} s`), el('span', {}, x.hb < .12 ? `${n1(x.h)} m lá fora, só mexe o mar` : `${n1(x.h)} m lá fora, quebra com ${n1(x.hb)} m`))), t.length ? null : el('p', {}, 'Sem dado nessa hora.'));
   const j = p.dias[estado.dia], mes = new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' }).format(new Date(P.dias[estado.dia].data + 'T12:00Z'));
   poe($('lugar'), el('p', {}, p.sobre), p.mare ? el('p', {}, p.mare) : null, j?.percentil ? el('p', {}, `O maior mar do dia passa ${j.percentil}% dos dias de ${mes} aqui, desde ${P.desde}.`) : null, el('p', { class: 'menor' }, p.certeza),
     p.camera ? null : el('p', { class: 'menor' }, 'Não achei câmera pública aqui. ', el('a', { href: `${REPO}?${new URLSearchParams({ title: `Câmera em ${p.nome}, ${p.cidade}`, body: 'Endereço da câmera: ' })}`, rel: 'noopener' }, 'Sabe de uma?')));
@@ -372,35 +306,20 @@ function detalhes() {
 
 // ---- estado
 
-const carrega = async id => { mapas[id] ||= await fetch(`dados/mapas/${id}.json`, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Error(`mapa ${id}: ${r.status}`); return r.json(); }); };
-
-// Muda o que estiver em `novo`; se for outra região, espera o mapa dela chegar.
-async function vai(novo) {
-  const id = novo.praia ? acha(novo.praia).regiao : novo.regiao ?? estado.regiao, minha = ++vez;
-  if (!mapas[id]) {
-    $('topo').setAttribute('aria-busy', 'true');
-    try { await carrega(id); } catch (e) { console.error(e); if (minha === vez) $('frase').textContent = 'Não deu para carregar o mapa desta região. Verifique a conexão e toque de novo.'; return; } finally { if (minha === vez) $('topo').removeAttribute('aria-busy'); }
-    if (minha !== vez) return; // outro toque veio depois
-  }
-  muda({ ...novo, regiao: id });
-}
-
 function muda(novo) {
-  const antes = { ...estado }; Object.assign(estado, novo);
+  const antes = { ...estado }; Object.assign(estado, novo.praia ? { ...novo, regiao: acha(novo.praia).regiao } : novo);
+  if (estado.hora == null) estado.hora = antes.hora;
   const outraRegiao = antes.regiao !== estado.regiao, outroDia = antes.dia !== estado.dia;
   if (outraRegiao && !novo.praia) estado.praia = regiao().dias[estado.dia].melhor || daRegiao()[0].id;
   const outraPraia = antes.praia !== estado.praia;
   if (outraPraia && novo.hora == null) estado.hora = praia().dias[estado.dia]?.pico ?? estado.hora;
   if (outraPraia && antes.praia) { try { history.replaceState(null, '', `#${estado.praia}`); } catch { /* dentro de um quadro isolado o endereço não muda */ } guarda('praia', estado.praia); }
-  if (outraRegiao) {
-    const f = mapas[estado.regiao].fundo;
-    if (marGrande) marGrande.troca(f, MARGENS); else marGrande = new Mar($('mar'), f, MARGENS);
-    desenhaMar();
-  }
-  marGrande.ondula(trensDaHora(praia(), idx()));
-  if (outraRegiao || outroDia) escolhas();
+  ondula(); pinos();
+  if (outraRegiao || outroDia) { escolhas(); minhas(); }
+  if (outraRegiao) cameras();
   if (outraPraia || outroDia) { semana(); grafico(); camera(); } else grafico.mira?.();
-  pintaPinos(); sinais(); fala(); leitura(); detalhes(); perto(); cabeca(); tabela();
+  fala(); bussola(); leitura(); detalhes(); cabeca(); tabela();
+  if (outraPraia) { abrePraia(estado.praia); conta.praia(estado.praia); } else perto();
 }
 
 function avisos() {
@@ -410,37 +329,43 @@ function avisos() {
   if (horas > 40) document.querySelector('main').prepend(el('p', { class: 'erro' }, `Atenção: a última atualização foi há ${Math.floor(horas / 24)} ${horas < 48 ? 'dia' : 'dias'}. Os números podem estar velhos.`));
 }
 
-const sistema = matchMedia('(prefers-color-scheme: dark)');
 function tema() {
-  const d = document.documentElement.dataset, escuro = d.theme ? d.theme === 'dark' : sistema.matches, b = $('tema'), nome = `Mudar para o modo ${escuro ? 'claro' : 'escuro'}`;
-  b.replaceChildren(icone(escuro ? 'sol' : 'lua')); b.setAttribute('aria-label', nome); b.title = nome;
-  b.onclick = () => { d.theme = escuro ? 'light' : 'dark'; guarda('tema', d.theme); };
+  const d = document.documentElement.dataset;
+  for (const b of document.querySelectorAll('[data-tema]')) {
+    const este = b.dataset.tema, nome = este === 'dark' ? 'Escuro' : 'Claro';
+    b.replaceChildren(icone(este === 'dark' ? 'lua' : 'sol'), el('span', {}, nome)); b.setAttribute('aria-label', `Modo ${nome.toLowerCase()}`); b.setAttribute('aria-pressed', d.theme === este);
+    b.onclick = () => { if (d.theme === este) return; d.theme = este; guarda('cores', este); tema(); mapa?.pinta(cores()); perto(); };
+  }
+  document.querySelector('meta[name="theme-color"]').content = d.theme === 'dark' ? '#0b1a28' : '#ffffff';
+}
+
+// O que a conta dava pra uma praia num dia e hora; vai junto com o relato pra dar pra comparar depois.
+function previsto(id, data, hora) {
+  const p = acha(id), d = P.dias.findIndex(D => D.data === data), i = d < 0 || hora < PRIMEIRA || hora > ULTIMA ? -1 : idx(hora, d);
+  return i < 0 || p.nota[i] == null ? null : { nota: p.nota[i], hb: p.hb[i], tp: p.tpd[i], dir: p.dir[i], kmh: p.kmh[i], vdir: p.vdir[i] };
 }
 
 async function começa() {
   tema();
-  P = await fetch('dados/previsao.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw Error(`previsão: ${r.status}`); return r.json(); });
+  const pega = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Error(`${u}: ${r.status}`); return r.json(); });
+  const extras = Promise.all(['costa', 'longe', 'regioes'].map(n => pega(`dados/mapa/${n}.json`))).catch(e => { console.error(e); return null; });
+  P = await pega('dados/previsao.json');
   PRIMEIRA = P.primeira; ULTIMA = P.ultima; POR_DIA = ULTIMA - PRIMEIRA + 1; $('hora').min = PRIMEIRA; $('hora').max = ULTIMA;
-  const a = agoraLa(), pedida = location.hash.slice(1), ultima = acha(lembra('praia'));
-  P.hoje = Math.max(0, P.dias.findIndex(D => D.data === a.data));
-  const inicial = acha(pedida)?.regiao || ultima?.regiao || INICIAL;
-  estado.dia = P.hoje;
-  const j = (acha(pedida) || acha(P.regioes.find(g => g.id === inicial).dias[P.hoje].melhor))?.dias[P.hoje];
+  const a = agoraLa(), pedida = acha(location.hash.slice(1)), inicial = (pedida || acha(lembra('praia')))?.regiao || INICIAL;
+  P.hoje = Math.max(0, P.dias.findIndex(D => D.data === a.data)); estado.dia = P.hoje;
+  const j = (pedida || acha(P.regioes.find(g => g.id === inicial).dias[P.hoje].melhor))?.dias[P.hoje];
   if (j && a.data === P.dias[P.hoje].data && a.hora > j.fim && P.dias[P.hoje + 1]) estado.dia = P.hoje + 1; // a janela de hoje já passou
-  await carrega(inicial);
   legenda(); avisos();
-  $('hora').oninput = e => vai({ hora: +e.target.value });
-  $('antes').onclick = () => vai({ hora: Math.max(PRIMEIRA, estado.hora - 1) });
-  $('depois').onclick = () => vai({ hora: Math.min(ULTIMA, estado.hora + 1) });
-  addEventListener('hashchange', () => { const p = acha(location.hash.slice(1)); if (p && p.id !== estado.praia) vai({ praia: p.id }); });
-  muda(acha(pedida) ? { regiao: inicial, praia: pedida } : { regiao: inicial });
-  const refaz = () => { desenhaMar(); pintaPinos(); grafico(); perto(); };
-  let larg = `${innerWidth} ${$('grafico').clientWidth}`;
-  new ResizeObserver(() => { const l = `${innerWidth} ${$('grafico').clientWidth}`; if (l !== larg) { larg = l; refaz(); } }).observe($('grafico'));
-  const outroTema = () => { tema(); refaz(); };
-  sistema.addEventListener('change', outroTema);
-  new MutationObserver(outroTema).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  document.fonts?.ready.then(refaz); // a largura das etiquetas depende da letra
+  $('hora').oninput = e => muda({ hora: +e.target.value });
+  $('antes').onclick = () => muda({ hora: Math.max(PRIMEIRA, estado.hora - 1) });
+  $('depois').onclick = () => muda({ hora: Math.min(ULTIMA, estado.hora + 1) });
+  addEventListener('hashchange', () => { const p = acha(location.hash.slice(1)); if (p && p.id !== estado.praia) olhaNoMapa({ praia: p.id }); });
+  conta = ligaConta({ praias: P.praias, agora: agoraLa, previsto, repo: REPO, aoMudar: () => { minhas(); if (estado.praia) cabeca(); } });
+  muda(pedida ? { praia: pedida.id } : { regiao: inicial });
+  let larg = $('grafico').clientWidth; new ResizeObserver(() => { const l = $('grafico').clientWidth; if (l !== larg) { larg = l; grafico(); perto(); } }).observe($('grafico'));
+  const e = await extras;
+  if (e) try { montaMapa({ costa: e[0], longe: e[1] }, e[2]); } catch (erro) { console.error(erro); mapa = null; document.querySelector('.mapa').classList.add('sem'); }
+  if (mapa) { if (detalhe[estado.praia]) mapa.praia(estado.praia, detalhe[estado.praia]); ondula(); pinos(); cabeca(); escolhas(); mapa.voa(daRegiao(), { duration: 0 }); }
 }
 
-começa().catch(e => { console.error(e); $('manchete').textContent = 'Não deu para carregar a previsão'; $('frase').textContent = 'Verifique a conexão e abra de novo.'; });
+começa().catch(e => { console.error(e); $('manchete').textContent = 'Não deu pra carregar a previsão'; $('frase').textContent = 'Confira a conexão e abra de novo.'; });

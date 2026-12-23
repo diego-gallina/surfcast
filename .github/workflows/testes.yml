@@ -18,4 +18,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q pytest && pytest -q testes
-      - run: node --test testes/mar.test.mjs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test testes/*.test.mjs

@@ -27,16 +27,16 @@ def test_manchete_acompanha_a_nota():
     j = {"ini": 6, "fim": 9}
     assert texto.manchete("Hoje", "Ubu", None) == "Hoje não tem onda"
     assert texto.manchete("Hoje", "Ubu", {**j, "nota": 3.0}) == "Hoje está fraco; o menos ruim é Ubu, das 6h às 9h"
-    assert texto.manchete("Hoje", "Ubu", {**j, "nota": 6.5}) == "Hoje vale ir a Ubu, das 6h às 9h"
+    assert texto.manchete("Hoje", "Ubu", {**j, "nota": 6.5}) == "Hoje vale ir pra Ubu, das 6h às 9h"
     assert texto.manchete("Hoje", "Ubu", {**j, "nota": 9.4}) == "Hoje é dia clássico em Ubu, das 6h às 9h"
     assert texto.horario(8, 8) == "às 8h"
 
 
 def test_manchete_usa_o_artigo_do_nome():
     j = {"ini": 6, "fim": 9}
-    assert texto.manchete("Hoje", "Riviera", {**j, "nota": 5.0}, "a") == "Hoje dá para brincar na Riviera, das 6h às 9h"
-    assert texto.manchete("Hoje", "Tombo", {**j, "nota": 7.0}, "o") == "Hoje vale ir ao Tombo, das 6h às 9h"
-    assert texto.manchete("Hoje", "Praia da Costa", {**j, "nota": 7.0}, "a") == "Hoje vale ir à Praia da Costa, das 6h às 9h"
+    assert texto.manchete("Hoje", "Riviera", {**j, "nota": 5.0}, "a") == "Hoje dá pra brincar na Riviera, das 6h às 9h"
+    assert texto.manchete("Hoje", "Tombo", {**j, "nota": 7.0}, "o") == "Hoje vale ir pro Tombo, das 6h às 9h"
+    assert texto.manchete("Hoje", "Praia da Costa", {**j, "nota": 7.0}, "a") == "Hoje vale ir pra Praia da Costa, das 6h às 9h"
     assert texto.manchete("Hoje", "Buraco", {**j, "nota": 3.0}, "o") == "Hoje está fraco; o menos ruim é o Buraco, das 6h às 9h"
 
 
@@ -44,7 +44,7 @@ def test_descreve_a_praia_pelo_que_a_conta_achou():
     dirs = list(range(0, 360, 10))
     aberta = [1.0 if 60 <= d <= 180 else 0.2 for d in dirs]
     s, c = texto.descreve(110, dirs, aberta)
-    assert "virada para leste" in s and "de nordeste a sul" in s and "o de oeste" in s and c.startswith("Praia aberta")
+    assert "virada pra leste" in s and "de nordeste a sul" in s and "vento de oeste" in s and c.startswith("Praia aberta")
     s, c = texto.descreve(175, dirs, [0.5 if 170 <= d <= 190 else 0.1 for d in dirs])
     assert "a ondulação de sul" in s and c.startswith("Praia abrigada")
 
@@ -58,3 +58,13 @@ def test_nascer_e_por_do_sol_em_guarapari():
 def test_lua_cheia_do_natal_de_2026():
     assert lua(datetime(2026, 12, 24, 1, tzinfo=timezone.utc)) == {"fase": "cheia", "sizigia": True}
     assert lua(datetime(2026, 12, 9, 12, tzinfo=timezone.utc))["fase"] == "nova"
+
+
+def test_nada_de_para_onde_cabe_pra():
+    import json
+    from surfcast.gerar import RAIZ
+    j = {"hb": 0.62, "tp": 9, "dir": 160, "vdir": 300, "kmh": 10, "mare": "enchendo"}
+    frases = [texto.da_praia({**j, "vento": v}) for v in texto.EFEITO] + [texto.manchete("Hoje", "Ubu", {"ini": 6, "fim": 9, "nota": n}) for n in (3, 5, 7, 8, 9.5)]
+    frases += [p.get(c, "") for p in json.loads((RAIZ / "dados/praias.json").read_text(encoding="utf-8"))["praias"] for c in ("sobre", "certeza")]
+    assert not [f for f in frases if " para " in f]
+    assert frases[0].startswith("Onda de 0,4 a 0,6 m, série no joelho. Ondulação de sul, 9 s.")

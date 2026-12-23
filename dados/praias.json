@@ -298,8 +298,8 @@
     -40.394
    ],
    "trecho_m": 3456,
-   "sobre": "Cinco quilômetros de praia aberta para leste e sudeste, a que mais recebe onda por aqui. Os bancos de areia mudam a cada ressaca.",
-   "certeza": "Praia aberta: aqui a conta costuma ser mais segura.",
+   "sobre": "Cinco quilômetros de praia aberta pra leste e sudeste, a que mais recebe onda por aqui. Os bancos de areia mudam a cada ressaca.",
+   "certeza": "Praia aberta: aqui a conta costuma acertar mais.",
    "ponto_modelo": [
     -20.625,
     -40.375
@@ -327,8 +327,8 @@
     -40.42379
    ],
    "trecho_m": 1300,
-   "sobre": "Praia aberta para leste e sudeste, ao lado da enseada de Setiba, que é cercada de pedras e quase não tem onda. As Três Ilhas cortam parte do mar de nordeste.",
-   "certeza": "Praia aberta: aqui a conta costuma ser mais segura.",
+   "sobre": "Praia aberta pra leste e sudeste, do lado da enseada de Setiba, que é cercada de pedras e quase não tem onda. As Três Ilhas cortam parte do mar de nordeste.",
+   "certeza": "Praia aberta: aqui a conta costuma acertar mais.",
    "ponto_modelo": [
     -20.625,
     -40.375
@@ -364,7 +364,7 @@
     -40.54266
    ],
    "trecho_m": 903,
-   "sobre": "Enseada virada para o sul, atrás de uma ponta e de uma laje. Mansa quase sempre; pede ondulação grande de sul ou sudeste.",
+   "sobre": "Enseada virada pro sul, atrás de uma ponta e de uma laje. Mansa quase sempre; pede ondulação grande de sul ou sudeste.",
    "certeza": "É das praias mais incertas daqui: a laje e a ponta filtram a onda de um jeito que o mapa de fundo não mostra bem.",
    "ponto_modelo": [
     -20.7917,
@@ -383,8 +383,8 @@
     -40.59113
    ],
    "trecho_m": 674,
-   "sobre": "Enseada em ferradura virada para o sul. O vento nordeste, o mais comum da região, aqui chega de terra.",
-   "certeza": "A onda contorna as pontas para entrar; o tamanho pode errar mais do que numa praia aberta.",
+   "sobre": "Enseada em ferradura virada pro sul. O nordeste, o vento mais comum da região, aqui é terral.",
+   "certeza": "A onda contorna as pontas pra entrar; o tamanho pode errar mais do que numa praia aberta.",
    "ponto_modelo": [
     -20.875,
     -40.625
@@ -402,7 +402,7 @@
     -40.62642
    ],
    "trecho_m": 1230,
-   "sobre": "Arco de areia virado para sudeste, com recifes na ponta sul e no canto norte. Recebe ondulação de leste a sul.",
+   "sobre": "Arco de areia virado pra sudeste, com recifes na ponta sul e no canto norte. Recebe ondulação de leste a sul.",
    "certeza": "Os recifes não entram na conta, então perto deles a onda pode vir menor ou quebrar antes.",
    "ponto_modelo": [
     -20.875,

@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Este nome precisa ser igual ao do projeto no painel do Cloudflare.
+  "name": "surfcast",
+  "main": "nuvem/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./site", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // O domínio dgo.fi já está no Cloudflare: o endereço e o certificado são criados na publicação.
+  "routes": [{ "pattern": "surf.dgo.fi", "custom_domain": true }],
+  "durable_objects": { "bindings": [{ "name": "CADERNO", "class_name": "Caderno" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Caderno"] }],
+  // ID do cliente do Google (não é segredo). Vazio, o botão Entrar não aparece.
+  "vars": { "GOOGLE_CLIENT_ID": "" },
+  "observability": { "enabled": true }
+}

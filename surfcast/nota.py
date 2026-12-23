@@ -9,7 +9,7 @@ from __future__ import annotations
 
 
 PESOS = {"tamanho": 4.0, "periodo": 3.0, "vento": 3.0, "mare": 1.0}
-ROTULOS = [(2, "Sem onda"), (4, "Fraco"), (6, "Dá para brincar"), (7.5, "Bom"), (9, "Muito bom"), (10.1, "Clássico")]
+ROTULOS = [(2, "Sem onda"), (4, "Fraco"), (6, "Dá pra brincar"), (7.5, "Bom"), (9, "Muito bom"), (10.1, "Clássico")]
 
 
 def curva(x: float, pontos: list[tuple[float, float]]) -> float:
@@ -73,7 +73,7 @@ def avalia(hb: float, tp: float | None, kmh: float | None, de_onde: float | None
     if hb < 0.6:
         teto = (curva(hb, [(0.3, 1), (0.6, 4.5)]), "onda pequena demais")
     if hb > 3 and (teto is None or teto[0] > 5):
-        teto = (5.0, "grande demais para a praia")
+        teto = (5.0, "grande demais pra essa praia")
     if qv < 0.35:
         t = curva(qv, [(0.05, 2.5), (0.35, 5.5)])
         if teto is None or t < teto[0]:

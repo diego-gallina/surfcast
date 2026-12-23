@@ -1,0 +1,29 @@
+// O site inteiro no Cloudflare: os arquivos de site/ saem direto, e só /api passa por aqui.
+import { DurableObject } from 'cloudflare:workers';
+import configuracao from '../dados/praias.json';
+import { atende } from './api.js';
+import { Livro, Recusa } from './livro.js';
+
+const PRAIAS = new Set(configuracao.praias.map(p => p.id));
+const leva = f => { try { return f(); } catch (e) { if (e instanceof Recusa) throw Error(`Recusa ${e.codigo}: ${e.message}`); throw e; } };
+
+export class Caderno extends DurableObject {
+  constructor(ctx, env) { super(ctx, env); this.livro = new Livro(ctx.storage.sql); }
+  entra(...a) { return leva(() => this.livro.entra(...a)); }
+  quem(...a) { return this.livro.quem(...a); }
+  sai(...a) { this.livro.sai(...a); }
+  nomeia(...a) { this.livro.nomeia(...a); }
+  guarda(...a) { this.livro.guarda(...a); }
+  apagaPessoa(...a) { this.livro.apagaPessoa(...a); }
+  conta(...a) { leva(() => this.livro.conta(...a)); }
+  relatos(...a) { return this.livro.relatos(...a); }
+  apaga(...a) { leva(() => this.livro.apaga(...a)); }
+  marca(...a) { leva(() => this.livro.marca(...a)); }
+}
+
+export default {
+  fetch(pedido, env) {
+    if (!new URL(pedido.url).pathname.startsWith('/api/')) return env.ASSETS.fetch(pedido);
+    return atende(pedido, { livro: env.CADERNO.getByName('surf'), praias: PRAIAS, cliente: env.GOOGLE_CLIENT_ID, google: env.CHAVES_DE_TESTE ? { chaves: env.CHAVES_DE_TESTE } : {} });
+  },
+};

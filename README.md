@@ -1,8 +1,13 @@
-# Surfcast
+# Dá Pra Cair
 
-Previsão de surf praia a praia em **37 praias**: o litoral do Espírito Santo de Itaúnas a Presidente Kennedy, e a Baixada Santista. Atualiza sozinha uma vez por dia e responde o que interessa: onde cair, a que horas, e por quê.
+Previsão de surf praia a praia em **37 praias**: o litoral do Espírito Santo de Itaúnas a Presidente Kennedy, e a Baixada Santista. Responde o que todo mundo pergunta antes de sair de casa: dá pra cair? Onde, a que horas e por quê.
 
-**Site:** https://diego-gallina.github.io/surfcast/ (entra no ar assim que o GitHub Pages for ligado, [veja como](#publicar-e-atualizar-todo-dia))
+- **No ar:** https://diego-gallina.github.io/surfcast/
+- **Endereço definitivo:** `surf.dgo.fi`, no Cloudflare ([falta ligar](#publicar))
+
+O que tem: mapa navegável com as setas da ondulação, satélite, nota por hora e por dia, bússola da praia (de onde vem a onda, pra onde vai e de que lado sopra o vento), câmeras, praias guardadas, e relatos de quem caiu, com login do Google.
+
+Quem for continuar o projeto, pessoa ou IA, comece por [AGENTS.md](AGENTS.md).
 
 | Região | Praias |
 |---|---|
@@ -14,7 +19,7 @@ Previsão de surf praia a praia em **37 praias**: o litoral do Espírito Santo d
 | Litoral sul | Piúma, Itaipava, Marataízes, Marobá, Praia das Neves |
 | Baixada Santista (SP) | Riviera, Bertioga, Pernambuco, Enseada, Pitangueiras, Tombo, Santos, Itararé, Praia Grande |
 
-Os sites de previsão mostram o mar aberto, e há guia que põe praias daqui todas olhando para leste. Não é assim: Ubu e Meaípe olham para o sul, e por isso o vento nordeste, o mais comum da região, ali é terral. Este projeto leva a onda do mar aberto até cada praia, contando a costa, as ilhas e o fundo.
+Os sites de previsão mostram o mar aberto, e há guia que põe praias daqui todas olhando pra leste. Não é assim: Ubu e Meaípe olham pro sul, e por isso o vento nordeste, o mais comum da região, ali é terral. Este projeto leva a onda do mar aberto até cada praia, contando a costa, as ilhas e o fundo.
 
 ## Ver no seu computador
 
@@ -56,7 +61,7 @@ Depois abra http://localhost:8000. O primeiro comando busca os dados e escreve a
 
 ## Câmeras
 
-Doze praias têm câmera. As do YouTube e da Windy abrem dentro do site, e só depois do toque; as outras são link para a página do dono. Toda manhã o cálculo confere se cada vídeo do YouTube ainda existe. Se saiu do ar, o site passa a abrir a transmissão atual do canal, e o registro da rodada avisa qual trocar em `dados/praias.json`.
+Doze praias têm câmera. As do YouTube e da Windy abrem dentro do site; as outras são link pra página do dono. Toda manhã o cálculo confere se cada vídeo do YouTube ainda existe. Se saiu do ar, o site passa a abrir a transmissão atual do canal, e o registro da rodada avisa qual trocar em `dados/praias.json`.
 
 ## Ajustar
 
@@ -85,16 +90,25 @@ python3 ferramentas/alcance.py && python3 ferramentas/mapa.py && python3 ferrame
 
 Para uma praia fora do ES e da Baixada, acrescente antes a costa em `dados/litoral.json` (terra à esquerda da linha, como no OpenStreetMap) e o fundo com `ferramentas/fundo.py`. Para outro porto de maré, baixe a tábua em PDF da Marinha e rode `ferramentas/ajusta_mare.py`.
 
-## Publicar e atualizar todo dia
+## Publicar
 
-`.github/workflows/previsao.yml` roda às 5h07 de Brasília, grava a previsão no repositório e publica o site no GitHub Pages. O agendamento só vale no ramo principal.
+Todo dia, por volta das 5h07 de Brasília, `.github/workflows/previsao.yml` calcula a previsão, grava no repositório e publica no GitHub Pages. O agendamento só vale no ramo principal. Pra rodar fora de hora: [Actions > Previsão diária](https://github.com/diego-gallina/surfcast/actions/workflows/previsao.yml) > **Run workflow**.
 
-Para o site entrar no ar, uma vez só:
+### surf.dgo.fi, no Cloudflare
 
-1. Em [Settings > Pages](https://github.com/diego-gallina/surfcast/settings/pages), escolha **GitHub Actions** em **Source**.
-2. Em [Actions > Previsão diária](https://github.com/diego-gallina/surfcast/actions/workflows/previsao.yml), clique em **Run workflow**. Sem esse clique, ele publica na rodada seguinte, às 5h07.
+O login e os relatos precisam de servidor, e o GitHub Pages não tem. No Cloudflare vai tudo junto e cabe no plano gratuito. É uma vez só:
 
-O GitHub desliga agendamentos de repositório parado há 60 dias; aqui a própria previsão gravada todo dia conta como atividade.
+1. No painel do Cloudflare: **Workers & Pages > Create application > GitHub**, escolha `diego-gallina/surfcast`, deixe o nome **surfcast** e toque em **Save and Deploy**.
+2. Pronto. `wrangler.jsonc` já pede o endereço `surf.dgo.fi`, e o Cloudflare cria o DNS e o certificado. Dali em diante, cada atualização do repositório publica sozinha, inclusive a previsão de todo dia.
+
+### Login com o Google
+
+1. No [Google Cloud](https://console.cloud.google.com/auth/clients): **Create client > Web application**. Em **Authorized JavaScript origins**, ponha `https://surf.dgo.fi`.
+2. Em **Audience**, toque em **Publish app**, senão só conta de teste entra.
+3. Copie o **Client ID** (não é segredo) pra `GOOGLE_CLIENT_ID`, em [`wrangler.jsonc`](https://github.com/diego-gallina/surfcast/edit/dgo/loving-tesla-pv53fm/wrangler.jsonc).
+4. **Entre primeiro.** A primeira conta vira a dona do site e pode apagar relato dos outros.
+
+Sem o Client ID, o site funciona igual, só sem o botão Entrar.
 
 ## Testes
 
@@ -103,7 +117,13 @@ python3 -m pytest -q testes
 ```
 
 ```bash
-node --test testes/mar.test.mjs
+node --test testes/*.test.mjs
+```
+
+Pra testar o servidor no seu computador (precisa do Node 22):
+
+```bash
+npm install && npx wrangler dev
 ```
 
 ## Limites
@@ -113,11 +133,11 @@ node --test testes/mar.test.mjs
 - Praia abrigada erra mais que praia aberta. Meaípe, Praia do Morro, Camburi, Pernambuco e Santos são as mais incertas.
 - Na Baixada Santista nada foi conferido com boia, e a régua da nota é a do ES. Trate como estimativa.
 - "Setiba" aqui é o **Setibão**: a enseada central de Setiba é cercada de pedras e quase não tem onda.
-- O Open-Meteo gratuito é só para uso não comercial. Com anúncio ou assinatura, precisa do plano pago.
-- Não use para navegação.
+- O Open-Meteo gratuito é só pra uso não comercial. Com anúncio ou assinatura, precisa do plano pago. O satélite da EOX tem a mesma regra pro servidor de imagens.
+- Não use pra navegar.
 
 ## Créditos
 
-Dados: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), [MET Norway](https://api.met.no/) (CC BY 4.0), [SiMCosta](https://simcosta.furg.br/), [Marinha do Brasil](https://www.marinha.mil.br/chm/tabuas-de-mare), [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) e [GEBCO 2020](https://www.gebco.net/). Fontes: Caprasimo e Figtree (OFL).
+Dados: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), [MET Norway](https://api.met.no/) (CC BY 4.0), [SiMCosta](https://simcosta.furg.br/), [Marinha do Brasil](https://www.marinha.mil.br/chm/tabuas-de-mare), [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), [GEBCO 2020](https://www.gebco.net/) e Natural Earth. Mapa: [MapLibre](https://maplibre.org/) (BSD), blocos do [OpenFreeMap](https://openfreemap.org/) e satélite [EOxCloudless 2016](https://cloudless.eox.at) (CC BY 4.0). Fontes: Caprasimo e Figtree (OFL).
 
-O código é próprio. Serviram de inspiração [Fish Forecast](https://github.com/TutubanaS/surf-calendar-plugin), [Refract](https://github.com/igorjba/refract) e [OlhaOnda](https://github.com/JayGovinda13/olhaonda).
+O código é próprio. Serviram de inspiração o mapa de ondas da [Windy](https://www.windy.com/), [Fish Forecast](https://github.com/TutubanaS/surf-calendar-plugin), [Refract](https://github.com/igorjba/refract) e [OlhaOnda](https://github.com/JayGovinda13/olhaonda).
