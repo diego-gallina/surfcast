@@ -32,7 +32,13 @@ export class Livro {
   // A primeira conta do site vira a dona dele e pode apagar relato dos outros.
   entra({ sub, nome, favoritas, dono }, chave, agora) {
     this.sql.exec('DELETE FROM entradas WHERE ate < ?', agora);
-    if (!this.um('SELECT id FROM pessoas WHERE id = ?', sub)) this.sql.exec('INSERT INTO pessoas (id, nome, dono, favoritas, desde) VALUES (?, ?, ?, ?, ?)', sub, nome, dono === undefined ? (this.um('SELECT COUNT(*) AS n FROM pessoas').n ? 0 : 1) : Number(dono), JSON.stringify(favoritas), agora);
+    const anterior = this.um('SELECT nome FROM pessoas WHERE id = ?', sub);
+    if (/^(x|facebook):/.test(sub)) {
+      const visivel = /[\p{L}\p{N}\p{Extended_Pictographic}]/u;
+      if (!visivel.test(nome)) nome = 'Surfista';
+      if (anterior && !visivel.test(anterior.nome)) this.sql.exec('UPDATE pessoas SET nome = ? WHERE id = ?', nome, sub);
+    }
+    if (!anterior) this.sql.exec('INSERT INTO pessoas (id, nome, dono, favoritas, desde) VALUES (?, ?, ?, ?, ?)', sub, nome, dono === undefined ? (this.um('SELECT COUNT(*) AS n FROM pessoas').n ? 0 : 1) : Number(dono), JSON.stringify(favoritas), agora);
     if (dono !== undefined) this.sql.exec('UPDATE pessoas SET dono = ? WHERE id = ?', Number(dono), sub);
     this.sql.exec('INSERT INTO entradas (chave, pessoa, ate) VALUES (?, ?, ?)', chave, sub, agora + PRAZO);
     return this.quem(chave, agora);

@@ -150,6 +150,6 @@ Cadastre o retorno exato, sem barra no fim.
 - Facebook Login Web: `https://surf.dgo.fi/api/login/facebook`, perfil público. Configure `FACEBOOK_APP_ID` e `FACEBOOK_APP_SECRET`.
 - X Web App confidencial: `https://surf.dgo.fi/api/login/x`, OAuth 2.0 com PKCE. Configure `X_CLIENT_ID` e `X_CLIENT_SECRET`. Confira a cobrança do acesso a /2/users/me.
 
-Use secrets do Worker em produção (wrangler secret put), nunca grave valores no Git. Cada par de secrets habilita o fluxo. Durante a validação o botão aparece apenas com `?teste=x` ou `?teste=facebook`. Libere a exibição normal em site/conta.js só após validar o login real. Libere o aplicativo no provedor e teste com conta externa antes de divulgar. Contas de serviços diferentes ficam separadas. A moderação continua restrita ao Google autorizado.
+Use secrets do Worker em produção (wrangler secret put), nunca grave valores no Git. Cada par de secrets habilita o fluxo. O X já aparece na entrada. O Facebook fica em teste com `?teste=facebook`. Libere a exibição normal em site/conta.js só após validar o login real. Libere o aplicativo no provedor e teste com conta externa antes de divulgar. Contas de serviços diferentes ficam separadas. A moderação continua restrita ao Google autorizado.
 
 Em Avisos do mar, o teste sai em 30 segundos. Feche o site e confira a central de notificações. O agendamento normal dispara às 18h de Brasília pra previsão de amanhã.

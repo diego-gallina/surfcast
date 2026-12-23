@@ -23,8 +23,20 @@ function site(admin) {
     return { codigo: r.status, ...(await r.json()), novo: r.headers.get('Set-Cookie') };
   };
   const entra = async (sub, nome, favoritas) => { const r = await pede('POST', 'entrar', { corpo: { credencial: await comprovante({ sub, given_name: nome }), favoritas } }); assert.equal(r.codigo, 200); return r.novo.split(';')[0]; };
-  return { pede, entra, db };
+  return { pede, entra, db, livro };
 }
+
+test('nome invisível do X ganha apelido sem sobrescrever nome escolhido', () => {
+  const { livro, db } = site();
+  const pessoa = { sub: 'x:42', nome: '\u05b4', favoritas: [], dono: false };
+  assert.equal(livro.entra(pessoa, 'a', AGORA).nome, 'Surfista');
+  db.prepare('UPDATE pessoas SET nome = ? WHERE id = ?').run('\u05b4', pessoa.sub);
+  assert.equal(livro.entra(pessoa, 'b', AGORA).nome, 'Surfista');
+  livro.nomeia(pessoa.sub, 'Maré');
+  assert.equal(livro.entra(pessoa, 'c', AGORA).nome, 'Maré');
+  db.close();
+});
+
 const RELATO = { praia: 'ule', data: '2026-12-23', hora: 7, tamanho: 'Cintura', agua: 'Boa', nota: 6.5, texto: 'Terral a manhã toda', previsto: { nota: 5.8, hb: .9, tp: 9, dir: 160, kmh: 12, vdir: 300 } };
 
 test('só passa comprovante assinado pelo Google, pra este site e no prazo', async () => {

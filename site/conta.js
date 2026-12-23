@@ -32,7 +32,7 @@ export function ligaConta({ praias, uf, agora, previsto, repo, aoMudar }) {
   async function entra(depois) {
     const lugar = el('div', {}, el('p', {}, 'Abrindo o Google…'));
     // Enquanto o provedor estiver em validação, só aparece no link de teste.
-    const outros=redes.filter(k=>new URLSearchParams(location.search).get('teste')===k).map(k=>botao({class:'simples'},async()=>{
+    const outros=redes.filter(k=>k==='x'||new URLSearchParams(location.search).get('teste')===k).map(k=>botao({class:'simples'},async()=>{
       try {
         const {url}=await api('POST','login/'+k,{});
         if (new URL(url).origin!==(k==='x'?'https://x.com':'https://www.facebook.com')) throw Error();
