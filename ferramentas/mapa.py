@@ -133,7 +133,7 @@ def da_regiao(tarefa) -> tuple[str, dict]:
 def costa(tol=12.0) -> dict:
     """Terra firme e ilhas em GeoJSON. O continente é uma faixa: a costa e, para dentro, terra lisa."""
     lit = json.loads((RAIZ / "dados/litoral.json").read_text(encoding="utf-8"))
-    pedacos = []
+    pedacos, abertas = [], []
     for linha in lit["linhas"] + lit["pedras"]:
         p = np.array(linha, float)
         k = math.cos(math.radians(p[:, 0].mean())) * MLAT
@@ -142,12 +142,14 @@ def costa(tol=12.0) -> dict:
         if np.hypot(*(q[0] - q[-1])) > 1:
             d = (q[-1] - q[0]) / np.hypot(*(q[-1] - q[0]))
             esq = np.array([-d[1], d[0]]) * DENTRO  # a terra fica à esquerda da linha
+            abertas.append(len(pedacos))
             anel += [[round(anel[-1][0] + esq[0], 5), round(anel[-1][1] + esq[1], 5)], [round(anel[0][0] + esq[0], 5), round(anel[0][1] + esq[1], 5)]]
         if anel[0] != anel[-1]:
             anel.append(anel[0])
         if len(anel) > 3:
             pedacos.append([anel])
-    return {"type": "Feature", "properties": {}, "geometry": {"type": "MultiPolygon", "coordinates": pedacos}}
+    # nas linhas abertas, os 3 últimos pontos são só o fechamento por dentro da terra: não são costa
+    return {"type": "Feature", "properties": {"abertas": abertas}, "geometry": {"type": "MultiPolygon", "coordinates": pedacos}}
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 DIAS = 7
 PRIMEIRA, ULTIMA = 5, 18  # horas do dia que interessam a quem surfa
 POR_DIA = ULTIMA - PRIMEIRA + 1
+LARGO = (6, 9, 12, 15, 18)  # horas do dia em que o mapa desenha o mar aberto
 VENTOS = ["calmo", "terral", "terral de lado", "lateral", "maral de lado", "maral"]
 
 
@@ -90,7 +91,18 @@ def melhor_do_dia(praias: list[dict], d: int) -> dict:
     return {"melhor": ordem[0]["id"], "manchete": texto.manchete("{quando}", ordem[0]["nome"], ordem[0]["dias"][d], ordem[0]["artigo"])}
 
 
-def monta(agora: datetime, mar: dict, ar: dict) -> dict:
+def aberto(largo: dict | None, dias: list[str]) -> dict | None:
+    """O mar aberto enxuto para o mapa: por hora, uma lista de altura (dm), período (s) e direção (graus) de cada ponto."""
+    if not largo:
+        return None
+    quando = {t: i for i, t in enumerate(largo["horas"])}
+    ordem = [quando.get(f"{d}T{h:02}:00") for d in dias for h in LARGO]
+    bons = [p for p in largo["pontos"] if all(p[c][i] is not None for c in ("h", "t", "dir") for i in ordem[:2 * len(LARGO)] if i is not None)]
+    pega = lambda c, k: [[None if i is None or p[c][i] is None else round(p[c][i] * k) for p in bons] for i in ordem]  # noqa: E731
+    return {"horas": list(LARGO), "onde": [[p["lat"], p["lon"]] for p in bons], "h": pega("h", 10), "tp": pega("t", 1), "dir": pega("dir", 1)}
+
+
+def monta(agora: datetime, mar: dict, ar: dict, largo: dict | None = None) -> dict:
     cfg, alc, clima = le("praias.json"), le("alcance.json"), le("clima.json")
     lugares = cfg["praias"]
     hoje = agora.astimezone(LOCAL).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -179,7 +191,7 @@ def monta(agora: datetime, mar: dict, ar: dict) -> dict:
         "primeira": PRIMEIRA, "ultima": ULTIMA, "ventos": VENTOS, "desde": clima["de"][:4], "dias": dias, "regioes": regioes, "estados": estados,
         "mares": {n: {"nivel": [round(z, 2) for z in m["nivel"]], "enche": [int(x) for x in m["enche"]],
                       "extremos": [[e["hora"].strftime("%Y-%m-%dT%H:%M"), e["altura"], int(e["tipo"] == "alta")] for e in m["extremos"]]} for n, m in mares.items()},
-        "nos": nos, "praias": praias,
+        "nos": nos, "praias": praias, "largo": aberto(largo, [D["data"] for D in dias]),
     }
 
 
@@ -225,7 +237,12 @@ def principal(agora: datetime | None = None) -> dict:
     pasta = RAIZ / "dados/ultimo"
     mar, _ = fontes.com_memoria("ondas", [lambda: fontes.ondas(onda, DIAS + 1)], pasta, agora)
     ar, _ = fontes.com_memoria("vento", [lambda: fontes.vento_openmeteo(vento, DIAS + 1), lambda: fontes.vento_noruega(vento, DIAS + 1)], pasta, agora)
-    p = monta(agora, mar, ar)
+    try:  # é só pro desenho do mapa: se faltar, a previsão sai igual
+        largo, _ = fontes.com_memoria("largo", [lambda: fontes.mar_aberto([tuple(p) for p in le("largo.json")], DIAS + 1, LARGO)], pasta, agora)
+    except fontes.FonteFora as e:
+        print(f"  {e}")
+        largo = None
+    p = monta(agora, mar, ar, largo)
     confere(p)
     cameras(p)
     saida = RAIZ / "site/dados/previsao.json"

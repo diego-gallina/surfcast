@@ -307,7 +307,7 @@
    "mare": {
     "centro": 0.5,
     "enchendo": true,
-    "texto": "Prefere meia maré, enchendo. Muito seca, fecha de uma vez; muito cheia, a onda fica gorda."
+    "texto": "Prefere meia maré, enchendo. Muito seca, fecha de uma vez. Muito cheia, fica gorda."
    },
    "camera": {
     "tipo": "link",
@@ -364,7 +364,7 @@
     -40.54266
    ],
    "trecho_m": 903,
-   "sobre": "Enseada virada pro sul, atrás de uma ponta e de uma laje. Mansa quase sempre; pede ondulação grande de sul ou sudeste.",
+   "sobre": "Enseada virada pro sul, atrás de uma ponta e de uma laje. Mansa quase sempre. Pede ondulação grande de sul ou sudeste.",
    "certeza": "É das praias mais incertas daqui: a laje e a ponta filtram a onda de um jeito que o mapa de fundo não mostra bem.",
    "ponto_modelo": [
     -20.7917,
@@ -384,7 +384,7 @@
    ],
    "trecho_m": 674,
    "sobre": "Enseada em ferradura virada pro sul. O nordeste, o vento mais comum da região, aqui é terral.",
-   "certeza": "A onda contorna as pontas pra entrar; o tamanho pode errar mais do que numa praia aberta.",
+   "certeza": "A onda contorna as pontas pra entrar. O tamanho pode errar mais que numa praia aberta.",
    "ponto_modelo": [
     -20.875,
     -40.625

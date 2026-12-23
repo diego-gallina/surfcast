@@ -1,6 +1,6 @@
 import { Mar } from './mar.js';
 import { Mapa, temMapa } from './mapa.js';
-import { $, ROTULOS, angulo, botao, calmo, classe, corpo, el, guarda, horario, icone, lembra, maiuscula, n1, poe, relogio, rotulo, rumo, seta, sv, tamanho } from './pecas.js';
+import { $, ROTULOS, angulo, botao, calmo, classe, corpo, el, guarda, horario, icone, lembra, maiuscula, n1, poe, rapido, relogio, rotulo, rumo, seta, sv, tamanho } from './pecas.js';
 import { ligaConta } from './conta.js';
 
 const LADO = { calmo: 'quase parado', terral: 'terral, alisa a onda', 'terral de lado': 'terral meio de lado', lateral: 'de lado', 'maral de lado': 'maral meio de lado', maral: 'maral, bagunça a onda' };
@@ -69,13 +69,13 @@ function escolhas() {
   poe($('destaque'), ...Object.entries(P.estados).map(([uf, ds]) => {
     const p = acha(ds[estado.dia].melhor), j = p?.dias[estado.dia], q = quando(estado.dia).toLowerCase();
     if (!j) return el('p', {}, `Sem previsão ${ESTADO[uf]} pra ${q}.`);
-    return botao({ 'data-k': uf }, () => { muda({ praia: p.id, hora: j.pico }); mapa?.voa(daRegiao()); }, el('span', {}, `Melhor ${ESTADO[uf]}, ${q}`), el('strong', {}, p.nome), el('i', { class: `n${classe(j.nota)}` }, n1(j.nota)), el('small', {}, `${maiuscula(horario(j))}, ${tamanho(j.hb)}`));
+    return botao({ 'data-k': uf }, () => { muda({ praia: p.id, hora: j.pico }); mapa?.voa(daRegiao()); }, el('span', {}, `Melhor ${ESTADO[uf]}, ${q}`), el('strong', {}, p.nome), el('i', { class: `n${classe(j.nota)}` }, n1(j.nota)), el('small', {}, `${maiuscula(rapido(j))}, ${tamanho(j.hb)}`));
   }));
 }
 
 function fala() {
   const p = praia(), D = regiao().dias[estado.dia], j = p.dias[estado.dia], q = quando(estado.dia);
-  const t = !j ? `${q} ainda sem previsão em ${p.nome}` : D.melhor === p.id ? D.manchete.replace('{quando}', q) : `${p.nome} ${q.toLowerCase()}: ${j.rotulo.toLowerCase()}, ${horario(j)}`, k = t.indexOf(p.nome);
+  const t = !j ? `${q} ainda sem previsão em ${p.nome}` : D.melhor === p.id ? D.manchete.replace('{quando}', q) : `${p.nome} ${q.toLowerCase()}: ${j.rotulo.toLowerCase()}, ${rapido(j)}`, k = t.indexOf(p.nome);
   $('manchete').replaceChildren(...(k < 0 ? [t] : [t.slice(0, k), el('span', {}, p.nome), t.slice(k + p.nome.length)]));
   $('frase').textContent = j ? j.texto : '';
   $('hora').value = estado.hora; $('hora-txt').textContent = `${estado.hora}h`; $('hora').setAttribute('aria-valuetext', `${estado.hora} horas`);
@@ -130,7 +130,7 @@ const legenda = () => $('legenda').replaceChildren(...ROTULOS.map(([l, r], k) =>
 function minhas() {
   const l = conta.favoritas().map(acha).filter(Boolean);
   $('minhas').hidden = !l.length;
-  poe($('favoritas'), ...l.map(p => { const j = p.dias[estado.dia]; return botao({ class: 'cartao', 'data-k': p.id }, () => { muda({ praia: p.id, hora: j?.pico }); mapa?.voa(daRegiao()); sobe(); }, el('strong', {}, p.nome), j ? el('i', { class: `n${classe(j.nota)}` }, n1(j.nota)) : null, el('small', {}, j ? `${quando(estado.dia)}, ${horario(j)}, ${tamanho(j.hb)}` : 'Sem previsão')); }));
+  poe($('favoritas'), ...l.map(p => { const j = p.dias[estado.dia]; return botao({ class: 'cartao', 'data-k': p.id }, () => { muda({ praia: p.id, hora: j?.pico }); mapa?.voa(daRegiao()); sobe(); }, el('strong', {}, p.nome), j ? el('i', { class: `n${classe(j.nota)}` }, n1(j.nota)) : null, el('small', {}, j ? `${quando(estado.dia)}, ${rapido(j)}, ${tamanho(j.hb)}` : 'Sem previsão')); }));
 }
 
 // ---- a praia escolhida
@@ -138,7 +138,7 @@ function minhas() {
 function cabeca() {
   const p = praia(), j = p.dias[estado.dia], D = P.dias[estado.dia], S = regiao().dias[estado.dia], tem = conta.favoritas().includes(p.id);
   $('t-praia').textContent = `${p.nome}, ${quando(estado.dia).toLowerCase()} ${+D.data.slice(8)}`;
-  $('resumo').textContent = `${p.cidade}. ${j ? `Melhor janela ${horario(j)}, nota ${n1(j.nota)} (${j.rotulo.toLowerCase()}). ${j.vento_dia} Sol das ${relogio(S.nasce)} às ${relogio(S.poe)}${D.sizigia ? `, lua ${D.fase}: a maré varia mais` : ''}.` : 'Sem previsão pra esse dia.'}`;
+  $('resumo').textContent = `${p.cidade}. ${j ? `Melhor janela: ${rapido(j)}, nota ${n1(j.nota)} (${j.rotulo.toLowerCase()}). ${j.vento_dia} Sol das ${relogio(S.nasce)} às ${relogio(S.poe)}${D.sizigia ? `, lua ${D.fase}: a maré varia mais` : ''}.` : 'Sem previsão pra esse dia.'}`;
   poe($('acoes'), botao({ class: 'simples', 'data-k': 'favorita', 'aria-pressed': tem }, () => conta.favorita(p.id), icone('estrela', tem), tem ? 'Minha praia' : 'Guardar'),
     mapa ? botao({ class: 'simples', 'data-k': 'perto' }, () => { mapa.aproxima(p); sobe(); }, icone('mapa'), 'Ver de perto no mapa') : null,
     botao({ class: 'simples', 'data-k': 'manda' }, manda, icone('manda'), 'Mandar pra galera'));

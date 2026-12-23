@@ -96,6 +96,20 @@ def ondas(pontos: list[tuple[float, float]], dias: int) -> dict:
     return fora
 
 
+def mar_aberto(pontos: list[tuple[float, float]], dias: int, horas: tuple[int, ...]) -> dict:
+    """O mar como um todo (altura, período e direção) longe da costa, só nas horas pedidas. É o que o mapa desenha lá fora."""
+    r = _lista(busca(MARINHA, {**_pontos(pontos), "timezone": "America/Sao_Paulo", "forecast_days": dias, "cell_selection": "nearest",
+                               "hourly": "wave_height,wave_period,wave_direction", "models": "meteofrance_wave"}))
+    quais = [i for i, t in enumerate(r[0]["hourly"]["time"]) if int(t[11:13]) in horas]
+    fora = {"horas": [r[0]["hourly"]["time"][i] for i in quais], "pontos": []}
+    for (lat, lon), d in zip(pontos, r):
+        h = d["hourly"]
+        fora["pontos"].append({"lat": lat, "lon": lon, **{k: [h[c][i] for i in quais] for k, c in (("h", "wave_height"), ("t", "wave_period"), ("dir", "wave_direction"))}})
+    if sum(p["h"][0] is not None for p in fora["pontos"]) < 0.7 * len(pontos):
+        raise FonteFora("mar aberto veio vazio")
+    return fora
+
+
 def _uv(kmh: float, graus: float) -> tuple[float, float]:
     a = math.radians(graus)
     return kmh * math.sin(a), kmh * math.cos(a)

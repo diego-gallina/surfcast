@@ -7,7 +7,7 @@ import pytest
 
 from surfcast import fontes
 from surfcast.fontes import LOCAL, FonteFora
-from surfcast.gerar import DIAS, POR_DIA, cameras, confere, janela, le, monta, percentil, pontos_de_busca, resumo_historico
+from surfcast.gerar import DIAS, LARGO, POR_DIA, cameras, confere, janela, le, monta, percentil, pontos_de_busca, resumo_historico
 
 AGORA = datetime(2026, 7, 10, 5, 7, tzinfo=LOCAL)
 PRAIAS, REGIOES = le("praias.json")["praias"], le("praias.json")["regioes"]
@@ -50,6 +50,16 @@ def test_melhor_de_cada_regiao_e_de_cada_estado():
     assert set(p["estados"]) == {"ES", "SP"}
     uf = {x["id"]: next(g["uf"] for g in REGIOES if g["id"] == x["regiao"]) for x in PRAIAS}
     assert all(uf[d["melhor"]] == e for e, dias in p["estados"].items() for d in dias)
+
+
+def test_mar_aberto_do_mapa():
+    t = [h for h in H if int(h[11:13]) in LARGO]
+    bom, furado = ({"lat": a, "lon": -38.0, "h": [v] * len(t), "t": [8.4] * len(t), "dir": [101.6] * len(t)} for a, v in ((-20.0, 1.26), (-25.0, None)))
+    g = monta(AGORA, mar(), ar(), {"horas": t, "pontos": [bom, furado]})["largo"]
+    assert g["onde"] == [[-20.0, -38.0]] and len(g["h"]) == len(g["dir"]) == DIAS * len(LARGO)
+    assert g["h"][0] == [13] and g["tp"][-1] == [8] and g["dir"][3] == [102]
+    assert monta(AGORA, mar(), ar())["largo"] is None
+    assert all(len(p) == 2 for p in le("largo.json")) and len(le("largo.json")) > 50
 
 
 def test_configuracao_das_praias():

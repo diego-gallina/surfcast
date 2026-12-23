@@ -19,6 +19,9 @@ export function temMapa() {
 
 // ---- o desenho do chão: poucas camadas, nas cores do site
 
+// a linha da areia, sem o fechamento do polígono por dentro da terra
+const beira = costa => ({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: costa.geometry.coordinates.map(([anel], i) => costa.properties.abertas.includes(i) ? anel.slice(0, -3) : anel) } });
+
 function estilo(c, base) {
   const z = (...p) => ['interpolate', ['linear'], ['zoom'], ...p], via = (id, classes, cor, larg, minzoom) => ({ id, type: 'line', source: 'ruas', 'source-layer': 'transportation', minzoom, filter: ['all', ['in', 'class', ...classes], ['!=', 'brunnel', 'tunnel']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': cor, 'line-width': larg } });
   const nome = (id, filtro, tam, extra = {}, tinta = {}) => ({ id, type: 'symbol', source: 'ruas', 'source-layer': 'place', filter: filtro, layout: { 'text-field': NOME, 'text-font': FONTE, 'text-size': tam, 'text-max-width': 8, 'text-padding': 6, ...extra }, paint: { 'text-color': c.nome, 'text-halo-color': c.terra, 'text-halo-width': 1.6, ...tinta } });
@@ -26,7 +29,7 @@ function estilo(c, base) {
     version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sources: {
       ruas: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
-      costa: { type: 'geojson', data: base.costa }, longe: { type: 'geojson', data: base.longe },
+      costa: { type: 'geojson', data: base.costa }, beira: { type: 'geojson', data: beira(base.costa) }, longe: { type: 'geojson', data: base.longe },
       satelite: { type: 'raster', tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'], tileSize: 256, maxzoom: 14, attribution: '<a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> por EOX (contém dados Copernicus Sentinel modificados de 2016 e 2017)' },
     },
     layers: [
@@ -40,7 +43,7 @@ function estilo(c, base) {
       { id: 'agua-dentro', type: 'fill', source: 'ruas', 'source-layer': 'water', filter: ['!=', 'class', 'ocean'], paint: { 'fill-color': c.raso } },
       { id: 'rio', type: 'line', source: 'ruas', 'source-layer': 'waterway', minzoom: 9, paint: { 'line-color': c.raso, 'line-width': z(9, .6, 14, 2) } },
       { id: 'areia', type: 'fill', source: 'ruas', 'source-layer': 'landcover', filter: ['==', 'class', 'sand'], minzoom: 10, paint: { 'fill-color': c.areia } },
-      { id: 'beira', type: 'line', source: 'costa', paint: { 'line-color': c.beira, 'line-width': z(6, .8, 10, 1.6, 14, 2.4) } },
+      { id: 'beira', type: 'line', source: 'beira', paint: { 'line-color': c.beira, 'line-width': z(6, .8, 10, 1.6, 14, 2.4) } },
       via('caminho', ['path', 'track'], c.rua, z(14, .5, 17, 2), 14), via('rua', ['minor', 'service'], c.rua, z(12.5, .5, 14, 1.8, 17, 7), 12.5),
       via('avenida', ['secondary', 'tertiary'], c.rua, z(9.5, .6, 12, 1.8, 16, 8), 9.5), via('rodovia', ['motorway', 'trunk', 'primary'], c.rodovia, z(6, .6, 10, 1.8, 14, 4.5, 17, 10), 6),
       { id: 'divisa', type: 'line', source: 'ruas', 'source-layer': 'boundary', filter: ['all', ['<=', 'admin_level', 4], ['!=', 'maritime', 1]], paint: { 'line-color': c.nome, 'line-opacity': .35, 'line-width': 1.2, 'line-dasharray': [3, 3] } },

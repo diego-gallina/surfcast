@@ -11,6 +11,7 @@ export const rotulo = n => ROTULOS[classe(n)][1];
 export const corpo = h => CORPO.find(([l]) => h < l)[1];
 export const tamanho = h => { const a = Math.round(6.3 * h) / 10, b = Math.round(10 * h) / 10; return b < .3 ? 'menos de 30 cm' : a === b ? `${n1(b)} m` : `${n1(a)} a ${n1(b)} m`; };
 export const horario = j => j.ini === j.fim ? `às ${j.ini}h` : `das ${j.ini}h às ${j.fim}h`;
+export const rapido = j => j.ini === j.fim ? `às ${j.ini}h` : `${j.ini}h às ${j.fim}h`;
 export const relogio = t => t.replace(/^0/, '').replace(':00', 'h').replace(':', 'h');
 export const maiuscula = s => s[0].toUpperCase() + s.slice(1);
 export const angulo = (a, b) => Math.abs((a - b + 540) % 360 - 180);
