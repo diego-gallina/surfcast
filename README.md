@@ -2,8 +2,8 @@
 
 Previsão de surf praia a praia em **37 praias**: o litoral do Espírito Santo de Itaúnas a Presidente Kennedy, e a Baixada Santista. Responde o que todo mundo pergunta antes de sair de casa: dá pra cair? Onde, a que horas e por quê.
 
-- **No ar:** https://diego-gallina.github.io/surfcast/
-- **Endereço definitivo:** `surf.dgo.fi`, no Cloudflare ([falta ligar](#publicar))
+- **No ar:** https://surf.dgo.fi/
+- **Boletim:** `python ferramentas/boletim.py` lê o dia de Brasília e imprime até cinco linhas. O envio no WhatsApp é manual.
 
 O que tem: mapa navegável com as setas da ondulação, satélite, nota por hora e por dia, bússola da praia (de onde vem a onda, pra onde vai e de que lado sopra o vento), câmeras, praias guardadas, e relatos de quem caiu, com login do Google.
 
@@ -106,7 +106,7 @@ O login e os relatos precisam de servidor, e o GitHub Pages não tem. No Cloudfl
 1. No [Google Cloud](https://console.cloud.google.com/auth/clients): **Create client > Web application**. Em **Authorized JavaScript origins**, ponha `https://surf.dgo.fi`.
 2. Em **Audience**, toque em **Publish app**, senão só conta de teste entra.
 3. Copie o **Client ID** (não é segredo) pra `GOOGLE_CLIENT_ID`, em [`wrangler.jsonc`](https://github.com/diego-gallina/surfcast/edit/dgo/loving-tesla-pv53fm/wrangler.jsonc).
-4. **Entre primeiro.** A primeira conta vira a dona do site e pode apagar relato dos outros.
+4. Configure `ADMIN_EMAIL_SHA256` com o SHA-256 do e-mail de moderação em minúsculas. O Worker só dá a função a quem comprovar esse e-mail pelo Google.
 
 Sem o Client ID, o site funciona igual, só sem o botão Entrar.
 

@@ -16,10 +16,10 @@ async function comprovante(dados = {}, { par: p = doGoogle, cabeca = { alg: 'RS2
   return `${t}.${Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', p.privateKey, new TextEncoder().encode(t))).toString('base64url')}`;
 }
 
-function site() {
+function site(admin) {
   const db = new DatabaseSync(':memory:'), livro = new Livro({ exec(q, ...v) { const s = db.prepare(q), l = /^\s*SELECT/i.test(q) ? s.all(...v) : (s.run(...v), []); return { toArray: () => l }; } });
   const pede = async (metodo, rota, { corpo, biscoito, origem = CASA, agora = AGORA } = {}) => {
-    const r = await atende(new Request(`${CASA}/api/${rota}`, { method: metodo, body: corpo && JSON.stringify(corpo), headers: { ...(metodo === 'GET' ? {} : { Origin: origem }), ...(biscoito ? { Cookie: `outro=1; ${biscoito}` } : {}) } }), { livro, praias: new Set(['ule', 'ubu', 'tombo']), cliente: CLIENTE, agora, google: { busca } });
+    const r = await atende(new Request(`${CASA}/api/${rota}`, { method: metodo, body: corpo && JSON.stringify(corpo), headers: { ...(metodo === 'GET' ? {} : { Origin: origem }), ...(biscoito ? { Cookie: `outro=1; ${biscoito}` } : {}) } }), { livro, praias: new Set(['ule', 'ubu', 'tombo']), cliente: CLIENTE, admin, agora, google: { busca } });
     return { codigo: r.status, ...(await r.json()), novo: r.headers.get('Set-Cookie') };
   };
   const entra = async (sub, nome, favoritas) => { const r = await pede('POST', 'entrar', { corpo: { credencial: await comprovante({ sub, given_name: nome }), favoritas } }); assert.equal(r.codigo, 200); return r.novo.split(';')[0]; };
@@ -111,4 +111,15 @@ test('apagar a conta leva tudo junto', async () => {
   assert.equal((await s.pede('DELETE', 'eu', { biscoito: b })).codigo, 200);
   assert.equal((await s.pede('GET', 'relatos')).relatos.length, 0);
   for (const t of ['pessoas', 'entradas', 'relatos', 'valeus']) assert.ok(!JSON.stringify(s.db.prepare(`SELECT * FROM ${t}`).all()).includes('Ana') && !s.db.prepare(`SELECT * FROM ${t}`).all().some(l => l.pessoa === '2' || l.id === '2'), t);
+});
+
+test('no Worker, o primeiro visitante não herda a moderação', async () => {
+  const email = 'teste@example.org';
+  const s = site(Buffer.from(await crypto.subtle.digest('SHA-256', Buffer.from(email))).toString('hex'));
+  for (const [sub, verificado, dono] of [['1', false, false], ['2', true, true]]) {
+    const credencial = await comprovante({ sub, email, email_verified: verificado });
+    const r = await s.pede('POST', 'entrar', { corpo: { credencial } });
+    assert.equal(r.eu.dono, dono);
+    assert.ok(!JSON.stringify(r).includes(email));
+  }
 });

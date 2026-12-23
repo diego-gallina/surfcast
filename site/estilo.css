@@ -5,7 +5,7 @@
 :root {
   color-scheme: light;
   --papel: #fff; --claro: #f1f9fd; --cartao: #fff; --tinta: #0c2a43; --tinta2: #4a6478; --linha: #d8e5ed;
-  --mar-raso: #d0f4ea; --mar-meio: #92dbec; --mar-fundo: #6cc4e6;
+  --mar-raso: #d0f4ea; --mar-meio: #92dbec; --mar-fundo: #6cc4e6; --mar-abismo: #1678af;
   --terra: #fbf4e4; --areia: #ffe2a0; --beira: #e8cd93; --mata: #e6efd8; --cidade: #f3e8d4; --rua: #fff; --rodovia: #fbdc94; --nome: #5a6c7a;
   --sol: #ffd54a; --sobre-sol: #0c2a43; --faixa: #ffe9a8; --sobre-faixa: #0c2a43; --banda: #fbf4e4;
   --acao: #0b6cad; --sobre-acao: #fff; --forte: #d5401f; --swell: #0b6cad; --vento: #e8542f; --mare: #1b86d0; --janela: #fff3c9;
@@ -17,7 +17,7 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --papel: #0b1a28; --claro: #10263a; --cartao: #16314a; --tinta: #eff7fb; --tinta2: #9db4c6; --linha: #27445c;
-  --mar-raso: #1f7a88; --mar-meio: #16597d; --mar-fundo: #0f3e60;
+  --mar-raso: #1f7a88; --mar-meio: #16597d; --mar-fundo: #0f3e60; --mar-abismo: #06162e;
   --terra: #1a2a37; --areia: #c4a262; --beira: #6d6750; --mata: #1c3531; --cidade: #223442; --rua: #31485b; --rodovia: #6a5d3c; --nome: #a9bccb;
   --sol: #ffd54a; --sobre-sol: #0b1a28; --faixa: #1d3a52; --sobre-faixa: #ffe08a; --banda: #14283a;
   --acao: #5cc3f0; --sobre-acao: #06202f; --forte: #ff9478; --swell: #7fd3f7; --vento: #ff8d6e; --mare: #5cb8f0; --janela: #24405a;
@@ -285,3 +285,19 @@ footer p + p { margin-top: 10px }
   #regioes { grid-column: 2; grid-row: 1; margin: 0; padding: 0 8px }
 }
 @media (prefers-reduced-motion: no-preference) { .medida i { transition: width .25s } }
+
+#atalhos { display:flex; flex-wrap:wrap; gap:5px }
+#aviso-grupo { text-align:center; font-size:14px; margin:0 14px 18px }
+@media(min-width:900px) { .direcao summary { display:none } }
+#atalhos > * { background:var(--cartao); display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 11px; border:1px solid var(--linha); border-radius:24px; color:var(--tinta); font-size:15px; font-weight:700; text-decoration:none }
+#atalhos [aria-pressed=true] { background:var(--tinta); color:var(--papel) }
+#agora { color:var(--acao); font-size:17px; font-variant-numeric:tabular-nums }
+#grupo:not([hidden]) { display:flex; width:fit-content; margin:16px auto }
+@media (max-width:899px) {
+  .mar { display:flex; flex-direction:column }
+  .fala { order:-1; gap:9px; padding-block:14px }
+  .direcao summary { cursor:pointer; padding:10px 0; font-weight:650 }
+  .fala h1 { font-size:clamp(26px,7vw,34px) }
+  .fala #frase { font-size:15px }
+  .mapa { height:55svh; min-height:390px }
+}

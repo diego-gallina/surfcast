@@ -1,6 +1,7 @@
 // O mapa navegável. Embaixo, o OpenStreetMap (blocos do OpenFreeMap); por cima do mar, uma camada
 // própria com as cristas e as setas do swell, calculadas pela mesma conta de refração do resto do site.
 // Se os blocos não carregarem, sobra a costa daqui mesmo, e o mapa continua servindo.
+import { campoLargo } from './largo.js';
 import * as gl from './vendor/maplibre/maplibre-gl.mjs';
 import { chegada, estica } from './mar.js';
 
@@ -24,7 +25,7 @@ const beira = costa => ({ type: 'Feature', properties: {}, geometry: { type: 'Mu
 
 function estilo(c, base) {
   const z = (...p) => ['interpolate', ['linear'], ['zoom'], ...p], via = (id, classes, cor, larg, minzoom) => ({ id, type: 'line', source: 'ruas', 'source-layer': 'transportation', minzoom, filter: ['all', ['in', 'class', ...classes], ['!=', 'brunnel', 'tunnel']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': cor, 'line-width': larg } });
-  const nome = (id, filtro, tam, extra = {}, tinta = {}) => ({ id, type: 'symbol', source: 'ruas', 'source-layer': 'place', filter: filtro, layout: { 'text-field': NOME, 'text-font': FONTE, 'text-size': tam, 'text-max-width': 8, 'text-padding': 6, ...extra }, paint: { 'text-color': c.nome, 'text-halo-color': c.terra, 'text-halo-width': 1.6, ...tinta } });
+  const nome = (id, filtro, tam, extra = {}, tinta = {}) => ({ id, type: 'symbol', source: 'ruas', 'source-layer': 'place', filter: filtro, layout: { 'text-field': NOME, 'text-font': FONTE, 'text-size': tam, 'text-max-width': 8, 'text-padding': 6, 'text-variable-anchor': ['right', 'bottom-right', 'top-right', 'bottom'], 'text-radial-offset': 1.25, ...extra }, paint: { 'text-color': c.nome, 'text-halo-color': c.terra, 'text-halo-width': 1.6, ...tinta } });
   return {
     version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sources: {
@@ -66,7 +67,10 @@ precision highp float; precision highp sampler2D;
 in vec2 km; out vec4 cor;
 uniform sampler2D campo; uniform ivec2 dim; uniform vec3 grade; uniform vec4 dentro, pena, vaza; uniform vec2 faixa;
 uniform vec4 passo; uniform vec2 mistura, taxa, forca; uniform float tempo, prof, so_linha, celula, opaco, kmpx, risco, vazao;
-uniform vec3 fundo, meio, raso, espuma, flecha;
+uniform float ampla, troca;
+uniform int total;
+uniform vec4 regioes[12];
+uniform vec3 abismo, fundo, meio, raso, espuma, flecha;
 vec4 le(vec2 q){
   vec2 g = (q - grade.xy) / grade.z - .5, i = floor(g), f = g - i;
   ivec2 a = clamp(ivec2(i), ivec2(0), dim - 1), b = clamp(ivec2(i) + 1, ivec2(0), dim - 1);
@@ -83,47 +87,70 @@ float crista(float t, float p, float r, float cauda){
 // a crista em dois espaçamentos, um o dobro do outro: o mapa aproxima e a passagem fica suave
 float cristas(float t, vec2 p, float m, float r, float cauda){ return mix(crista(t, p.x, r, cauda), crista(t, p.y, r, cauda), m); }
 float seg(vec2 p, vec2 a, vec2 b){ vec2 u = p - a, v = b - a; return length(u - v * clamp(dot(u, v) / dot(v, v), 0., 1.)); }
+// O mesmo recorte em km vale pra água e pro centro de cada seta.
+float cobertura(vec2 q){
+  vec2 a = smoothstep(dentro.xy - pena.xy, dentro.xy, q) * (1. - smoothstep(dentro.zw, dentro.zw + pena.zw, q));
+  float peso = a.x*a.y * smoothstep(faixa.x - 3., faixa.x + 3., q.y) * (1. - smoothstep(faixa.y - 3., faixa.y + 3., q.y));
+  if (ampla > .5) {
+    peso *= le(q).a;
+    if (troca > 0.) for (int i=0; i<total; ++i) {
+      vec4 b = regioes[i];
+      vec2 w = smoothstep(b.xy, b.xy+9., q) * (1.-smoothstep(b.zw-9., b.zw, q));
+      peso *= 1. - troca*w.x*w.y;
+    }
+  }
+  if (vazao > 0.) {
+    vec2 w = smoothstep(vaza.xy, vaza.xy + 1.3, q) * (1. - smoothstep(vaza.zw - 1.3, vaza.zw, q));
+    peso *= 1. - vazao * w.x * w.y;
+  }
+  return peso;
+}
 void main(){
   vec4 v = le(km);
-  vec2 a = smoothstep(dentro.xy - pena.xy, dentro.xy, km) * (1. - smoothstep(dentro.zw, dentro.zw + pena.zw, km));
-  float beira = a.x * a.y * opaco, zona = smoothstep(faixa.x - 3., faixa.x + 3., km.y) * (1. - smoothstep(faixa.y - 3., faixa.y + 3., km.y));
+  float peso = cobertura(km), seta = 0.;
   float f = smoothstep(0., 1., pow(clamp(v.b / prof, 0., 1.), .7));
   vec3 c = mix(mix(raso, meio, min(1., f * 2.)), fundo, max(0., f * 2. - 1.));
+  if (ampla > .5) c = mix(c, abismo, smoothstep(0., 1., sqrt(max(v.b - 40., 0.) / 4500.)));
   float l1 = cristas(v.r, passo.xy, mistura.x, tempo * taxa.x, .13) * forca.x, l2 = cristas(v.g, passo.zw, mistura.y, tempo * taxa.y, .08) * forca.y;
   float l = clamp(l1 + l2 * (1. - l1), 0., .95) * risco, s = 0., halo = 0.;
   // setas que andam junto com a onda, uma por célula da tela, apontadas pra onde ela vai
+  if (ampla > .5) l *= clamp(.45 + .45*v.g, .45, 1.);
   if (forca.x > 0.) {
-    vec2 id = floor(km / celula), m = (id + .5) * celula; float e = celula * .16, k = grade.z;
+    vec2 id = floor(km / celula), m = (id + .5) * celula; float e = celula * .14, k = grade.z;
     vec2 g = vec2(le(m + vec2(k, 0)).r - le(m - vec2(k, 0)).r, le(m + vec2(0, k)).r - le(m - vec2(0, k)).r);
     float fundura = min(le(m).b, min(min(le(m + vec2(e, 0)).b, le(m - vec2(e, 0)).b), min(le(m + vec2(0, e)).b, le(m - vec2(0, e)).b)));
-    if (mod(id.x + id.y, 2.) < .5 && fundura > 1.2 && length(g) > 0.) {
+    if (mod(id.x + id.y, 2.) < .5 && fundura > 1.2 && length(g) > 0. && all(greaterThan(m, dentro.xy)) && all(lessThan(m, dentro.zw))) {
+      seta = cobertura(m);
       vec2 d = normalize(g), n = vec2(-d.y, d.x); float fase = fract(tempo * .22 + acaso(id));
-      vec2 w = km - m - d * (fase - .5) * celula * .55, x = vec2(dot(w, d), dot(w, n)) / e;
+      vec2 w = km - m - d * (fase - .5) * celula * .47, x = vec2(dot(w, d), dot(w, n)) / e;
       float t = min(seg(x, vec2(-1.1, 0.), vec2(.9, 0.)), min(seg(x, vec2(.9, 0.), vec2(.25, .62)), seg(x, vec2(.9, 0.), vec2(.25, -.62)))), px = kmpx / e;
       float some = smoothstep(0., .22, fase) * (1. - smoothstep(.72, 1., fase));
       s = (1. - smoothstep(.17, .17 + 1.5 * px, t)) * some; halo = (1. - smoothstep(.3, .3 + 2.5 * px, t)) * some;
     }
   }
-  float al = max(max(l, s), halo * .55);
-  vec3 tinta = mix(mix(espuma, fundo, halo * (1. - s) * .8), flecha, s);
-  // em cima da foto não há terra desenhada por cima: a própria profundidade corta a onda na areia
-  float fora = (so_linha > .5 ? al * smoothstep(.4, 2.5, v.b) : 1.) * beira * zona;
-  // onde a grade fina da praia está à mostra, a da região sai da frente
-  if (vazao > 0.) { vec2 w = smoothstep(vaza.xy, vaza.xy + 1.3, km) * (1. - smoothstep(vaza.zw - 1.3, vaza.zw, km)); fora *= 1. - vazao * w.x * w.y; }
-  vec3 junto = so_linha > .5 ? tinta : mix(c, tinta, al);
-  cor = vec4(junto * fora, fora);
+  float linha = l * peso * smoothstep(.4, 2.5, v.b);
+  float marca = max(s, halo * .55) * seta;
+  vec3 tinta = mix(fundo, flecha, s);
+  float agua = so_linha > .5 ? 0. : peso;
+  float alfa = mix(agua, 1., linha);
+  vec3 rgb = mix(c * agua, espuma, linha);
+  cor = vec4(mix(rgb, tinta, marca), mix(alfa, 1., marca)) * opaco;
 }`;
 
 class Ondas {
-  constructor(dados) {
+  constructor(dados, base) {
     Object.assign(this, { id: 'ondas', type: 'custom', renderingMode: '2d', campos: new Map(), folhas: [], opaco: 1, foto: false, t0: performance.now(), visivel: true });
     this.calmo = matchMedia('(prefers-reduced-motion: reduce)');
+    if (base.largo && base.modelo) {
+      this.base = base;
+      this.larga = this.folha('largo', base.largo.origem, base.largo.grade, { prof: 40, pena: .1 });
+    }
     for (const [id, r] of Object.entries(dados)) this.folha(id, r.origem, r.fundo, { prof: 26, pena: 9, norte: r.norte, sul: r.sul });
   }
 
   // uma folha é uma grade de fundo com posição no mundo: 500 m por célula na região, 80 m na praia
   folha(id, origem, fundo, { prof, pena, norte, sul }) {
-    const g = estica(fundo, { o: 0, l: 0, s: 0, n: 0 }), kx = KM_LAT * Math.cos(origem[0] * Math.PI / 180), x1 = g.x0 + g.nx * g.passo, y1 = g.y0 + g.ny * g.passo, v = [], N = 10;
+    const g = id === 'largo' ? fundo : estica(fundo, { o: 0, l: 0, s: 0, n: 0 }), kx = KM_LAT * Math.cos(origem[0] * Math.PI / 180), x1 = g.x0 + g.nx * g.passo, y1 = g.y0 + g.ny * g.passo, v = [], N = id === 'largo' ? 64 : 10;
     const ponto = (x, y) => { const m = gl.MercatorCoordinate.fromLngLat([origem[1] + x / kx, origem[0] + y / KM_LAT]); return [m.x, m.y, x, y]; };
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = [g.x0 + (x1 - g.x0) * i / N, g.y0 + (y1 - g.y0) * j / N], b = [g.x0 + (x1 - g.x0) * (i + 1) / N, g.y0 + (y1 - g.y0) * (j + 1) / N]; v.push(...ponto(a[0], a[1]), ...ponto(b[0], a[1]), ...ponto(a[0], b[1]), ...ponto(b[0], a[1]), ...ponto(b[0], b[1]), ...ponto(a[0], b[1])); }
     const f = { id, g, prof, malha: new Float32Array(v), origem, trens: [], faixa: [sul == null ? -1e4 : (sul - origem[0]) * KM_LAT, norte == null ? 1e4 : (norte - origem[0]) * KM_LAT],
@@ -138,10 +165,10 @@ class Ondas {
     this.mapa = mapa; this.gl = g;
     const liga = (t, s) => { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) throw Error(g.getShaderInfoLog(o)); return o; };
     this.p = g.createProgram(); g.attachShader(this.p, liga(g.VERTEX_SHADER, VERT)); g.attachShader(this.p, liga(g.FRAGMENT_SHADER, FRAG)); g.linkProgram(this.p);
-    this.u = {}; for (const n of ['u_mundo', 'campo', 'dim', 'grade', 'dentro', 'pena', 'faixa', 'passo', 'mistura', 'taxa', 'forca', 'tempo', 'prof', 'so_linha', 'celula', 'opaco', 'kmpx', 'risco', 'vaza', 'vazao', 'fundo', 'meio', 'raso', 'espuma', 'flecha']) this.u[n] = g.getUniformLocation(this.p, n);
-    for (const f of this.folhas) { this.sobe(f); f.campo = null; if (f.trens.length) this.calcula(f); }
+    this.u = {}; for (const n of ['u_mundo', 'campo', 'dim', 'grade', 'dentro', 'pena', 'faixa', 'passo', 'mistura', 'taxa', 'forca', 'tempo', 'prof', 'so_linha', 'celula', 'opaco', 'kmpx', 'risco', 'vaza', 'vazao', 'ampla', 'troca', 'total', 'regioes[0]', 'abismo', 'fundo', 'meio', 'raso', 'espuma', 'flecha']) this.u[n] = g.getUniformLocation(this.p, n);
+    for (const f of this.folhas) { this.sobe(f); if (f === this.larga) continue; f.campo = null; if (f.trens.length) this.calcula(f); }
   }
-  onRemove() { this.gl = null; clearTimeout(this.relogio); }
+  onRemove() { this.gl = null; clearTimeout(this.relogio); this.relogio = null; }
   sobe(f) {
     const g = this.gl; f.vao = g.createVertexArray(); f.vbo = g.createBuffer(); f.tex = g.createTexture();
     g.bindVertexArray(f.vao); g.bindBuffer(g.ARRAY_BUFFER, f.vbo); g.bufferData(g.ARRAY_BUFFER, f.malha, g.STATIC_DRAW);
@@ -150,8 +177,17 @@ class Ondas {
   }
 
   // trens: {id da folha: [{tp, dir, h}, ...]}. Calcula primeiro o que está à vista.
-  ondula(trens) {
-    for (const f of this.folhas) { const t = (trens[f.id] || []).slice(0, 2), k = t.map(x => `${Math.round(x.tp)}|${Math.round(x.dir / 5) * 5}|${Math.round(x.h * 20)}`).join(); f.trens = t; if (k !== f.chave) { f.chave = k; f.falta = true; } }
+  ondula(trens, dia, hora) {
+    if (this.larga) {
+      const { modelo, largo } = this.base, horas = modelo.horas;
+      const i = dia * horas.length + horas.reduce((a, h, j) => Math.abs(h-hora) < Math.abs(horas[a]-hora) ? j : a, 0);
+      if (i !== this.larga.chave) {
+        const dados = campoLargo(largo, modelo, i);
+        Object.assign(this.larga, dados || { campo: null, trens: [] }, { chave: i, pronta: false });
+        this.mapa?.triggerRepaint();
+      }
+    }
+    for (const f of this.folhas) { if (f === this.larga) continue; const t = (trens[f.id] || []).slice(0, 2), k = t.map(x => `${Math.round(x.tp)}|${Math.round(x.dir / 5) * 5}|${Math.round(x.h * 20)}`).join(); f.trens = t; if (k !== f.chave) { f.chave = k; f.falta = true; } }
     const vez = this.vez = (this.vez || 0) + 1, vista = f => { const b = this.mapa?.getBounds(); return !b || !(f.caixa[0] > b.getEast() || f.caixa[2] < b.getWest() || f.caixa[1] > b.getNorth() || f.caixa[3] < b.getSouth()); };
     const fila = this.folhas.filter(f => f.falta).sort((a, b) => vista(b) - vista(a));
     const passo = () => { if (vez !== this.vez) return; const f = fila.shift(); if (!f) return; this.calcula(f); if (fila.length) setTimeout(passo, vista(fila[0]) ? 0 : 60); };
@@ -169,14 +205,28 @@ class Ondas {
     const t = this.calmo.matches ? 0 : (performance.now() - this.t0) / 1000;
     const nivel = alvo => { const l = Math.log2(alvo / .01), n = Math.floor(l), f = l - n; return [.01 * 2 ** n, .01 * 2 ** (n + 1), Math.min(1, Math.max(0, (f - .3) / .4))]; };
     g.useProgram(this.p); g.activeTexture(g.TEXTURE0); g.uniform1i(u.campo, 0); g.uniformMatrix4fv(u.u_mundo, false, args.defaultProjectionData.mainMatrix);
-    for (const n of ['fundo', 'meio', 'raso', 'espuma', 'flecha']) g.uniform3f(u[n], ...c[n]);
+    for (const n of ['abismo', 'fundo', 'meio', 'raso', 'espuma', 'flecha']) g.uniform3f(u[n], ...c[n]);
     g.uniform1f(u.tempo, t); g.uniform1f(u.so_linha, this.foto ? 1 : 0);
     g.uniform1f(u.kmpx, kmPx); g.uniform1f(u.celula, .01 * 2 ** Math.round(Math.log2(kmPx * (z < 7.6 ? 34 : 62) / .01)));
     g.uniform1f(u.risco, Math.min(1, Math.max(0, (z - 6.6) / 1.2))); // de longe, só as setas
-    const fina = this.folhas.find(f => f.pena < 5 && f.campo), abre = Math.min(1, Math.max(0, (z - 11) / .8));
+    const larga = this.larga?.campo && this.larga;
+    const troca = larga ? Math.min(1, Math.max(0, (z-8)/.8)) : 1;
+    g.uniform1f(u.troca, troca);
+    if (larga) {
+      const [lat0, lon0] = larga.origem, k = KM_LAT * Math.cos(lat0 * Math.PI / 180);
+      const caixas = this.folhas.filter(f => f.pena === 9 && f.campo).slice(0,12).flatMap(f => {
+        const [o,s,l,n] = f.caixa, y = (f.origem[0]-lat0)*KM_LAT;
+        return [(o-lon0)*k, Math.max((s-lat0)*KM_LAT,y+f.faixa[0]-9), (l-lon0)*k, Math.min((n-lat0)*KM_LAT,y+f.faixa[1]+9)];
+      });
+      g.uniform1i(u.total, caixas.length/4);
+      if (caixas.length) g.uniform4fv(u['regioes[0]'], caixas);
+    }
+    const fina = this.folhas.find(f => f !== larga && f.pena < 5 && f.campo), abre = Math.min(1, Math.max(0, (z - 11) / .8));
     for (const f of this.folhas) {
       if (!f.campo || f.caixa[0] > b.getEast() || f.caixa[2] < b.getWest() || f.caixa[1] > b.getNorth() || f.caixa[3] < b.getSouth()) continue;
-      const deperto = f.pena < 5, op = deperto ? abre : 1; if (!op) continue;
+      const ampla = f === larga, deperto = !ampla && f.pena < 5, op = ampla ? 1 : deperto ? abre : troca;
+      g.uniform1f(u.ampla, ampla ? 1 : 0);
+      if (larga) g.uniform1f(u.risco, ampla ? .62 : 1); if (!op) continue;
       const kx = KM_LAT * Math.cos(f.origem[0] * Math.PI / 180); g.uniform1f(u.vazao, !deperto && fina ? abre : 0);
       if (fina) g.uniform4f(u.vaza, (fina.caixa[0] - f.origem[1]) * kx, (fina.caixa[1] - f.origem[0]) * KM_LAT, (fina.caixa[2] - f.origem[1]) * kx, (fina.caixa[3] - f.origem[0]) * KM_LAT);
       g.bindTexture(g.TEXTURE_2D, f.tex);
@@ -203,14 +253,14 @@ export class Mapa {
   // praias: [{id, nome, lat, lon}]; aoTocar(id) quando alguém escolhe um pino
   constructor(caixa, { base, regioes, praias, cores, espaco, aoTocar }) {
     this.praias = praias; this.cores = cores.css; this.espaco = espaco; this.base = base;
-    this.mapa = new gl.Map({ container: caixa, style: estilo(cores.css, base), bounds: [[-41.2, -21.35], [-39.4, -18.3]], maxBounds: LIMITES, minZoom: 5, maxZoom: 16.5, dragRotate: false, pitchWithRotate: false, touchPitch: false, renderWorldCopies: false, attributionControl: { compact: true }, locale: TEXTOS, fadeDuration: 180, scrollZoom: false });
+    this.mapa = new gl.Map({ container: caixa, pixelRatio: Math.min(2, devicePixelRatio || 1), style: estilo(cores.css, base), bounds: [[-41.2, -21.35], [-39.4, -18.3]], maxBounds: LIMITES, minZoom: 5, maxZoom: 16.5, dragRotate: false, pitchWithRotate: false, touchPitch: false, renderWorldCopies: false, attributionControl: { compact: true }, locale: TEXTOS, fadeDuration: 180, scrollZoom: false });
     const m = this.mapa; m.touchZoomRotate.disableRotation(); m.keyboard.disableRotation();
     m.addControl(new gl.NavigationControl({ showCompass: false }), 'bottom-left');
     m.addControl(new gl.GeolocateControl({ positionOptions: { enableHighAccuracy: false }, fitBoundsOptions: { maxZoom: 11 } }), 'bottom-left');
     m.addControl(new gl.FullscreenControl({ container: caixa.parentElement, pseudo: true }), 'bottom-left');
     // a roda do mouse rola a página até a pessoa mexer no mapa; aí passa a aproximar
     m.on('mousedown', () => m.scrollZoom.enable()); m.getCanvasContainer().parentElement.addEventListener('mouseleave', () => m.scrollZoom.disable());
-    this.ondas = new Ondas(regioes); this.ondas.cores = cores.gl;
+    this.ondas = new Ondas(regioes, base); this.ondas.cores = cores.gl;
     m.on('style.load', () => { m.addLayer(this.ondas, 'terra'); this.camada(this.foto); });
     m.on('error', e => { if (e.sourceId === 'ruas' && !this.rua) this.semRua(); });
     m.on('sourcedata', e => { if (e.sourceId === 'ruas' && e.isSourceLoaded) this.rua = true; });
@@ -272,5 +322,5 @@ export class Mapa {
 
   // a grade fina de uma praia, que aparece quando chega perto
   praia(id, d) { for (const f of this.ondas.folhas) if (f.id.startsWith('praia:') && f.id !== `praia:${id}`) this.ondas.tira(f.id); if (!this.ondas.folhas.some(f => f.id === `praia:${id}`)) this.ondas.folha(`praia:${id}`, d.origem, d.fundo, { prof: 18, pena: 1.3 }); }
-  ondula(trens) { this.ondas.ondula(trens); }
+  ondula(trens, dia, hora) { this.ondas.ondula(trens, dia, hora); }
 }

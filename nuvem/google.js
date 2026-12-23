@@ -16,7 +16,7 @@ async function chave(kid, url, agora, busca) {
   return acha();
 }
 
-export async function confereGoogle(credencial, cliente, { agora = Date.now(), busca = fetch, chaves = CHAVES } = {}) {
+export async function confereGoogle(credencial, cliente, { agora = Date.now(), busca = fetch, identificar = false, chaves = CHAVES } = {}) {
   const partes = String(credencial || '').split('.');
   if (partes.length !== 3 || credencial.length > 5000 || !cliente) return null;
   let cabeca, dados;
@@ -29,5 +29,5 @@ export async function confereGoogle(credencial, cliente, { agora = Date.now(), b
   const s = agora / 1000;
   if (dados.aud !== cliente || !['accounts.google.com', 'https://accounts.google.com'].includes(dados.iss)) return null;
   if (!(dados.exp > s - 60) || dados.iat > s + 300 || typeof dados.sub !== 'string' || !dados.sub) return null;
-  return { sub: dados.sub, nome: String(dados.given_name || dados.name || 'Surfista') };
+  return { ...(identificar && dados.email_verified === true ? { email: dados.email } : {}), sub: dados.sub, nome: String(dados.given_name || dados.name || 'Surfista') };
 }

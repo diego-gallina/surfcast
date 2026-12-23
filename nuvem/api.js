@@ -38,7 +38,7 @@ function confereRelato(d, praias, agora) {
 }
 
 // livro: o Durable Object (ou o Livro direto, nos testes). praias: Set de ids.
-export async function atende(pedido, { livro, praias, cliente, agora = Date.now(), google = {} }) {
+export async function atende(pedido, { livro, praias, cliente, admin, agora = Date.now(), google = {} }) {
   try {
     const url = new URL(pedido.url), metodo = pedido.method, rota = url.pathname.replace(/^\/api\//, ''), chave = biscoito(pedido), marca = chave && await resumo(chave);
     // escrita só vinda da própria página: outro site não consegue usar a entrada de ninguém
@@ -50,9 +50,11 @@ export async function atende(pedido, { livro, praias, cliente, agora = Date.now(
     if (rota === 'eu' && metodo === 'GET') return json({ google: cliente || '', eu: eus(eu) });
     if (rota === 'relatos' && metodo === 'GET') return json({ relatos: await livro.relatos(eu) });
     if (rota === 'entrar' && metodo === 'POST') {
-      const d = await corpo(pedido), p = await confereGoogle(d.credencial, cliente, { agora, ...google });
+      const d = await corpo(pedido), p = await confereGoogle(d.credencial, cliente, { agora, ...google, identificar: !!admin });
       if (!p) throw new Recusa('O Google não confirmou a entrada. Tente de novo.', 401);
-      const nova = hex(crypto.getRandomValues(new Uint8Array(32))), quem = await livro.entra({ sub: p.sub, nome: limpo(p.nome, 24) || 'Surfista', favoritas: lista(d.favoritas) }, await resumo(nova), agora);
+      // No Worker só a conta verificada configurada ganha moderação, mesmo após exclusão.
+      const dono = admin === undefined ? undefined : !!(p.email && admin && await resumo(p.email.trim().toLowerCase()) === admin);
+      const nova = hex(crypto.getRandomValues(new Uint8Array(32))), quem = await livro.entra({ dono, sub: p.sub, nome: limpo(p.nome, 24) || 'Surfista', favoritas: lista(d.favoritas) }, await resumo(nova), agora);
       return json({ google: cliente, eu: eus(quem) }, 200, { 'Set-Cookie': assa(nova, PRAZO / 1000) });
     }
     if (rota === 'sair' && metodo === 'POST') { if (marca) await livro.sai(marca); return json({ ok: true }, 200, { 'Set-Cookie': assa('', 0) }); }

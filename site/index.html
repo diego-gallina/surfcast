@@ -10,14 +10,16 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Dá Pra Cair: onde tem onda hoje">
 <meta property="og:description" content="Previsão praia a praia no Espírito Santo e na Baixada Santista. Atualiza todo dia.">
-<meta property="og:image" content="https://diego-gallina.github.io/surfcast/capa.jpg">
+<meta property="og:image" content="https://surf.dgo.fi/capa.jpg">
+<meta property="og:image:alt" content="Dá Pra Cair — surf no ES e na Baixada Santista">
+<meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="manifest" href="manifesto.webmanifest">
 <link rel="preload" href="fontes/caprasimo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="modulepreload" href="vendor/maplibre/maplibre-gl.mjs">
+<link rel="preload" href="dados/previsao.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
 <link rel="stylesheet" href="estilo.css">
 </head>
@@ -41,8 +43,10 @@
   </div>
   <div class="fala">
     <h1 id="manchete">Lendo o mar…</h1>
+    <div id="atalhos"></div>
+    <strong id="agora" aria-live="polite"></strong>
     <p id="frase"></p>
-    <div class="rumo"><div id="bussola"></div><ul id="sinais"></ul></div>
+    <details class="direcao" open><summary>Onda e vento</summary><div class="rumo"><div id="bussola"></div><ul id="sinais"></ul></div></details>
     <div class="relogio">
       <label for="hora">Hora</label>
       <output id="hora-txt" for="hora"></output>
@@ -51,6 +55,8 @@
   </div>
 </section>
 
+<a id="grupo" class="simples" href="https://chat.whatsapp.com/HBJ3FXpqdl0FyvDqAH5SrN" aria-describedby="aviso-grupo" target="_blank" rel="noopener noreferrer">Entrar no grupo</a>
+<p id="aviso-grupo">WhatsApp · Quem tá no grupo vê seu número. Entrada com aprovação.</p>
 <div class="destaque" id="destaque"></div>
 
 <section class="faixa curta" id="minhas" aria-labelledby="t-minhas" hidden>
@@ -129,7 +135,7 @@
 
 <footer class="faixa">
   <p id="quando"></p>
-  <p>Ondas: MFWAM da Météo-France, pelo <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0). Vento: <span id="fonte-vento"></span>. Maré: conta própria ajustada às Tábuas das Marés 2026 da <a href="https://www.marinha.mil.br/chm/tabuas-de-mare">Marinha do Brasil</a>. Conferência: boia <a href="https://simcosta.furg.br/">SiMCosta</a> ES-1. Costa: © colaboradores do <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Fundo: <a href="https://www.gebco.net/">GEBCO 2020</a>.</p>
+  <p>Ondas: MFWAM da Météo-France, pelo <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0). Vento: <span id="fonte-vento"></span>. Maré: conta própria ajustada às Tábuas das Marés 2026 da <a href="https://www.marinha.mil.br/chm/tabuas-de-mare">Marinha do Brasil</a>. Conferência: boia <a href="https://simcosta.furg.br/">SiMCosta</a> ES-1. Costa: © colaboradores do <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Fundo: <a href="https://www.gebco.net/">GEBCO 2020</a> e <a href="https://www.gmrt.org/">GMRT 4.x</a> (Ryan e outros, 2009, CC BY 4.0).</p>
   <p>Feito pra surfe. Não use pra navegar, e olhe o mar antes de entrar. <a href="privacidade.html">Privacidade</a>.</p>
 </footer>
 <dialog id="caixa"></dialog>

@@ -1,5 +1,5 @@
 import { Mar } from './mar.js';
-import { Mapa, temMapa } from './mapa.js';
+let Mapa, temMapa;
 import { $, ROTULOS, angulo, botao, calmo, classe, corpo, el, guarda, horario, icone, lembra, maiuscula, n1, poe, rapido, relogio, rotulo, rumo, seta, sv, tamanho } from './pecas.js';
 import { ligaConta } from './conta.js';
 
@@ -26,7 +26,7 @@ function cores() {
   const c = getComputedStyle(document.documentElement), v = n => c.getPropertyValue(`--${n}`).trim(), rgb = x => { const h = x.length === 4 ? x.replace(/[0-9a-f]/gi, '$&$&') : x; return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); };
   const escuro = document.documentElement.dataset.theme === 'dark', css = Object.fromEntries(['terra', 'areia', 'beira', 'mata', 'cidade', 'rua', 'rodovia', 'nome'].map(n => [n, v(n)]));
   Object.assign(css, { raso: v('mar-raso'), fundo: v('mar-fundo') });
-  return { css, gl: { raso: rgb(css.raso), meio: rgb(v('mar-meio')), fundo: rgb(css.fundo), espuma: escuro ? [.72, .89, .96] : [1, 1, 1], flecha: rgb(v('swell')) } };
+  return { css, gl: { raso: rgb(css.raso), meio: rgb(v('mar-meio')), fundo: rgb(css.fundo), abismo: rgb(v('mar-abismo')), espuma: escuro ? [.72, .89, .96] : [1, 1, 1], flecha: rgb(v('swell')) } };
 }
 
 // Os trens que valem a pena desenhar: os que mais chegam à praia, sem a vaga curta.
@@ -52,7 +52,7 @@ function ondula() {
   const i = idx(), t = {};
   for (const g of P.regioes) t[g.id] = trensDaHora(g.id === estado.regiao ? praia() : acha(g.dias[estado.dia].melhor) || daRegiao(g.id)[0], i);
   t[`praia:${estado.praia}`] = t[estado.regiao];
-  mapa?.ondula(t);
+  mapa?.ondula(t, estado.dia, estado.hora);
 }
 
 function pinos() {
@@ -77,7 +77,18 @@ function fala() {
   const p = praia(), D = regiao().dias[estado.dia], j = p.dias[estado.dia], q = quando(estado.dia);
   const t = !j ? `${q} ainda sem previsão em ${p.nome}` : D.melhor === p.id ? D.manchete.replace('{quando}', q) : `${p.nome} ${q.toLowerCase()}: ${j.rotulo.toLowerCase()}, ${rapido(j)}`, k = t.indexOf(p.nome);
   $('manchete').replaceChildren(...(k < 0 ? [t] : [t.slice(0, k), el('span', {}, p.nome), t.slice(k + p.nome.length)]));
-  $('frase').textContent = j ? j.texto : '';
+  $('frase').textContent = j ? `Melhor janela · ${j.texto}` : '';
+  const i = idx(), nota = p.nota[i];
+  $('agora').textContent = nota == null ? `${estado.hora}h · Sem nota` :
+    `${estado.hora}h · ${n1(nota)}/10 · ${tamanho(p.hb[i])} · vento ${p.kmh[i] ?? '–'} km/h`;
+  const atalhos = $('atalhos');
+  poe(atalhos, ...['Hoje', 'Amanhã'].map((nome, delta) => {
+    const dia = P.hoje + delta;
+    if (!P.dias[dia]) return null;
+    return botao({ 'data-k': nome, 'aria-pressed': estado.dia === dia },
+      () => muda({ dia, hora: p.dias[dia]?.pico ?? PRIMEIRA }), nome);
+  }), p.camera ? el('a', { href: '#camera' }, 'Câmera') : null,
+  botao({ 'data-k': 'manda' }, manda, 'Mandar'));
   $('hora').value = estado.hora; $('hora-txt').textContent = `${estado.hora}h`; $('hora').setAttribute('aria-valuetext', `${estado.hora} horas`);
   const partes = []; // trilho pintado com a nota de cada hora
   for (let k = 0; k < POR_DIA; k++) { const n = p.nota[idx(PRIMEIRA + k)], c = n == null ? 'var(--linha)' : `var(--n${classe(n)})`; partes.push(`${c} ${100 * k / POR_DIA}% ${100 * (k + 1) / POR_DIA}%`); }
@@ -145,8 +156,8 @@ function cabeca() {
 }
 async function manda(ev) {
   const b = ev.currentTarget, u = new URL(location.href); u.hash = estado.praia;
-  const dados = { title: 'Dá Pra Cair', text: $('manchete').textContent, url: u.href };
-  try { if (navigator.share) await navigator.share(dados); else { await navigator.clipboard.writeText(`${dados.text}\n${dados.url}`); b.lastChild.textContent = 'Link copiado'; setTimeout(cabeca, 1800); } } catch { /* a pessoa desistiu */ }
+  const dados = { title: 'Dá Pra Cair', text: [$('manchete').textContent, $('agora').textContent].join('\n'), url: u.href };
+  try { if (navigator.share) await navigator.share(dados); else { await navigator.clipboard.writeText(`${dados.text}\n${dados.url}`); b.lastChild.textContent = 'Link copiado'; setTimeout(() => { if (b.isConnected) b.lastChild.textContent = b.closest('#atalhos') ? 'Mandar' : 'Mandar pra galera'; }, 1800); } } catch { /* a pessoa desistiu */ }
 }
 
 const embute = c => c.tipo === 'windy' ? `https://webcams.windy.com/webcams/public/embed/player/${c.id}/day` : `https://www.youtube-nocookie.com/embed/${c.video ? `${c.video}?` : `live_stream?channel=${c.canal}&`}autoplay=1&mute=1&playsinline=1&rel=0`;
@@ -347,13 +358,15 @@ function previsto(id, data, hora) {
 
 async function começa() {
   tema();
+  const tela = matchMedia('(min-width: 900px)');
+  const ajusta = () => { document.querySelector('.direcao').open = tela.matches; };
+  ajusta(); tela.addEventListener('change', ajusta);
   const pega = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Error(`${u}: ${r.status}`); return r.json(); });
-  const extras = Promise.all(['costa', 'longe', 'regioes'].map(n => pega(`dados/mapa/${n}.json`))).catch(e => { console.error(e); return null; });
   P = await pega('dados/previsao.json');
   PRIMEIRA = P.primeira; ULTIMA = P.ultima; POR_DIA = ULTIMA - PRIMEIRA + 1; $('hora').min = PRIMEIRA; $('hora').max = ULTIMA;
   const a = agoraLa(), pedida = acha(location.hash.slice(1)), inicial = (pedida || acha(lembra('praia')))?.regiao || INICIAL;
   P.hoje = Math.max(0, P.dias.findIndex(D => D.data === a.data)); estado.dia = P.hoje;
-  const j = (pedida || acha(P.regioes.find(g => g.id === inicial).dias[P.hoje].melhor))?.dias[P.hoje];
+  const j = (pedida || acha(lembra('praia')) || acha(P.regioes.find(g => g.id === inicial).dias[P.hoje].melhor))?.dias[P.hoje];
   if (j && a.data === P.dias[P.hoje].data && a.hora > j.fim && P.dias[P.hoje + 1]) estado.dia = P.hoje + 1; // a janela de hoje já passou
   legenda(); avisos();
   $('hora').oninput = e => muda({ hora: +e.target.value });
@@ -361,10 +374,18 @@ async function começa() {
   $('depois').onclick = () => muda({ hora: Math.min(ULTIMA, estado.hora + 1) });
   addEventListener('hashchange', () => { const p = acha(location.hash.slice(1)); if (p && p.id !== estado.praia) olhaNoMapa({ praia: p.id }); });
   conta = ligaConta({ praias: P.praias, agora: agoraLa, previsto, repo: REPO, aoMudar: () => { minhas(); if (estado.praia) cabeca(); } });
-  muda(pedida ? { praia: pedida.id } : { regiao: inicial });
+  const salva = pedida || acha(lembra('praia'));
+  muda(salva ? { praia: salva.id } : { regiao: inicial });
   let larg = $('grafico').clientWidth; new ResizeObserver(() => { const l = $('grafico').clientWidth; if (l !== larg) { larg = l; grafico(); perto(); } }).observe($('grafico'));
-  const e = await extras;
-  if (e) try { montaMapa({ costa: e[0], longe: e[1] }, e[2]); } catch (erro) { console.error(erro); mapa = null; document.querySelector('.mapa').classList.add('sem'); }
+  // A leitura da praia não espera pelos arquivos de mapa no 4G.
+  let e;
+  try {
+    const [mod, ...dados] = await Promise.all([import('./mapa.js'),
+      ...['costa', 'longe', 'regioes'].map(n => pega(`dados/mapa/${n}.json`)),
+      P.largo ? pega('dados/mapa/largo.json').catch(() => null) : null]);
+    ({ Mapa, temMapa } = mod); e = dados;
+  } catch (erro) { console.error(erro); document.querySelector('.mapa').classList.add('sem'); }
+  if (e) try { montaMapa({ costa: e[0], longe: e[1], largo: e[3], modelo: P.largo }, e[2]); } catch (erro) { console.error(erro); mapa = null; document.querySelector('.mapa').classList.add('sem'); }
   if (mapa) { if (detalhe[estado.praia]) mapa.praia(estado.praia, detalhe[estado.praia]); ondula(); pinos(); cabeca(); escolhas(); mapa.voa(daRegiao(), { duration: 0 }); }
 }
 

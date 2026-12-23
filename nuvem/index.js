@@ -24,6 +24,6 @@ export class Caderno extends DurableObject {
 export default {
   fetch(pedido, env) {
     if (!new URL(pedido.url).pathname.startsWith('/api/')) return env.ASSETS.fetch(pedido);
-    return atende(pedido, { livro: env.CADERNO.getByName('surf'), praias: PRAIAS, cliente: env.GOOGLE_CLIENT_ID, google: env.CHAVES_DE_TESTE ? { chaves: env.CHAVES_DE_TESTE } : {} });
+    return atende(pedido, { livro: env.CADERNO.getByName('surf'), praias: PRAIAS, cliente: env.GOOGLE_CLIENT_ID, admin: env.ADMIN_EMAIL_SHA256 || null, google: env.CHAVES_DE_TESTE ? { chaves: env.CHAVES_DE_TESTE } : {} });
   },
 };

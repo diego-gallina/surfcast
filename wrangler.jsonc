@@ -10,6 +10,7 @@
   "durable_objects": { "bindings": [{ "name": "CADERNO", "class_name": "Caderno" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Caderno"] }],
   // ID do cliente do Google (não é segredo). Vazio, o botão Entrar não aparece.
-  "vars": { "GOOGLE_CLIENT_ID": "" },
+  "vars": { "GOOGLE_CLIENT_ID": "835869526327-atbf6ei36ic3dt0c2ud1qr26ad3e02nb.apps.googleusercontent.com",
+    "ADMIN_EMAIL_SHA256": "76c0df7f1a1f83ec1fea38663748b14770850c4114bca24df6bfa550e8e193a8" },
   "observability": { "enabled": true }
 }
