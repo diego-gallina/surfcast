@@ -2,7 +2,7 @@
 
 Previsão de surf praia a praia em **37 praias**: o litoral do Espírito Santo de Itaúnas a Presidente Kennedy, e a Baixada Santista. Atualiza sozinha uma vez por dia e responde o que interessa: onde cair, a que horas, e por quê.
 
-**No ar:** https://diego-gallina.github.io/surfcast/
+**Site:** https://diego-gallina.github.io/surfcast/ (entra no ar assim que o GitHub Pages for ligado, [veja como](#publicar-e-atualizar-todo-dia))
 
 | Região | Praias |
 |---|---|
@@ -87,9 +87,14 @@ Para uma praia fora do ES e da Baixada, acrescente antes a costa em `dados/litor
 
 ## Publicar e atualizar todo dia
 
-`.github/workflows/previsao.yml` roda às 5h07 de Brasília, grava a previsão no repositório e publica o site no GitHub Pages. O agendamento só vale no ramo principal. Num repositório copiado, ligue uma vez em **Settings > Pages > Source: GitHub Actions**.
+`.github/workflows/previsao.yml` roda às 5h07 de Brasília, grava a previsão no repositório e publica o site no GitHub Pages. O agendamento só vale no ramo principal.
 
-Para rodar fora de hora: aba **Actions**, **Previsão diária**, **Run workflow**. O GitHub desliga agendamentos de repositório parado há 60 dias; aqui a própria previsão gravada todo dia conta como atividade.
+Para o site entrar no ar, uma vez só:
+
+1. Em [Settings > Pages](https://github.com/diego-gallina/surfcast/settings/pages), escolha **GitHub Actions** em **Source**.
+2. Em [Actions > Previsão diária](https://github.com/diego-gallina/surfcast/actions/workflows/previsao.yml), clique em **Run workflow**. Sem esse clique, ele publica na rodada seguinte, às 5h07.
+
+O GitHub desliga agendamentos de repositório parado há 60 dias; aqui a própria previsão gravada todo dia conta como atividade.
 
 ## Testes
 
