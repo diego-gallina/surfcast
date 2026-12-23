@@ -142,14 +142,8 @@ Dados: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), [MET Norway](https://a
 
 O código é próprio. Serviram de inspiração o mapa de ondas da [Windy](https://www.windy.com/), [Fish Forecast](https://github.com/TutubanaS/surf-calendar-plugin), [Refract](https://github.com/igorjba/refract) e [OlhaOnda](https://github.com/JayGovinda13/olhaonda).
 
-### Login opcional com Facebook e X
+### Login e avisos
 
-No painel de cada provedor, use o site https://surf.dgo.fi e a política e instruções de exclusão https://surf.dgo.fi/privacidade.html.
-Cadastre o retorno exato, sem barra no fim.
-
-- Facebook Login Web: `https://surf.dgo.fi/api/login/facebook`, perfil público. Configure `FACEBOOK_APP_ID` e `FACEBOOK_APP_SECRET`.
-- X Web App confidencial: `https://surf.dgo.fi/api/login/x`, OAuth 2.0 com PKCE. Configure `X_CLIENT_ID` e `X_CLIENT_SECRET`. Confira a cobrança do acesso a /2/users/me.
-
-Use secrets do Worker em produção (wrangler secret put), nunca grave valores no Git. Cada par de secrets habilita o fluxo. O X já aparece na entrada. O Facebook fica em teste com `?teste=facebook`. Libere a exibição normal em site/conta.js só após validar o login real. Libere o aplicativo no provedor e teste com conta externa antes de divulgar. Contas de serviços diferentes ficam separadas. A moderação continua restrita ao Google autorizado.
+A entrada é só pelo Google. No Brave, se a inscrição falhar, confira a permissão do site e procure “push” nas configurações de privacidade. Após ativar as mensagens push do Google, reinicie o navegador e tente de novo.
 
 Em Avisos do mar, o teste sai em 30 segundos. Feche o site e confira a central de notificações. O agendamento normal dispara às 18h de Brasília pra previsão de amanhã.

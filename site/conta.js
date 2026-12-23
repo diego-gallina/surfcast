@@ -1,13 +1,13 @@
 // Conta com Google, praias guardadas e relatos de quem caiu no mar.
 // Sem o servidor (no GitHub Pages, por exemplo), as praias ficam só neste aparelho e o relato vai pelo GitHub.
-import { avisos } from './avisos.js?v=mar5';
+import { avisos } from './avisos.js?v=mar9';
 import { $, botao, classe, el, guarda, icone, lembra, n1, poe, rotulo, rumo, tamanho } from './pecas.js';
 
 const TAMANHOS = ['Lisa', 'Canela', 'Joelho', 'Cintura', 'Peito', 'Ombro', 'Cabeça', 'Acima da cabeça'];
 const AGUAS = ['Lisinha', 'Boa', 'Meio mexida', 'Toda mexida'];
 
 export function ligaConta({ praias, uf, agora, previsto, repo, aoMudar }) {
-  let servidor = false, google = '', redes = [], eu = null, relatos = [], praia = null, locais = [];
+  let servidor = false, google = '', eu = null, relatos = [], praia = null, locais = [];
   try { locais = JSON.parse(lembra('praias') || '[]').filter(id => praias.some(p => p.id === id)); } catch { /* lista estragada: começa vazia */ }
   const nome = id => praias.find(p => p.id === id)?.nome || id;
 
@@ -31,15 +31,7 @@ export function ligaConta({ praias, uf, agora, previsto, repo, aoMudar }) {
   const carregaGoogle = () => carregaGoogle.feito ||= new Promise((ok, erro) => { const s = el('script', { src: 'https://accounts.google.com/gsi/client', async: '' }); s.onload = ok; s.onerror = () => { carregaGoogle.feito = null; erro(Error('google')); }; document.head.append(s); });
   async function entra(depois) {
     const lugar = el('div', {}, el('p', {}, 'Abrindo o Google…'));
-    // Enquanto o provedor estiver em validação, só aparece no link de teste.
-    const outros=redes.filter(k=>k==='x'||new URLSearchParams(location.search).get('teste')===k).map(k=>botao({class:'simples'},async()=>{
-      try {
-        const {url}=await api('POST','login/'+k,{});
-        if (new URL(url).origin!==(k==='x'?'https://x.com':'https://www.facebook.com')) throw Error();
-        location.assign(url);
-      } catch(e) { falha(e); }
-    }, k==='x'?'Entrar com X':'Entrar com Facebook'));
-    abre('Entrar', el('p', {}, 'Pra contar como tava o mar, dar um valeu e levar suas praias pra qualquer aparelho. É de graça.'), el('p', {}, 'Cada login cria uma conta separada. Use o mesmo de antes pra achar seu diário. ', el('a', { href: 'privacidade.html' }, 'Privacidade')), el('div', { class: 'linha-botoes' }, lugar,...outros));
+    abre('Entrar', el('p', {}, 'Pra contar como tava o mar, dar um valeu e levar suas praias pra qualquer aparelho. É de graça.'), el('p', {}, el('a', { href: 'privacidade.html' }, 'Privacidade')), el('div', { class: 'linha-botoes' }, lugar));
     try {
       await carregaGoogle();
       window.google.accounts.id.initialize({ client_id: google, callback: async r => { try { recebe(await api('POST', 'entrar', { credencial: r.credential, favoritas: locais })); caixa.close(); await atualiza(); depois?.(); } catch (e) { falha(e); } } });
@@ -145,7 +137,7 @@ export function ligaConta({ praias, uf, agora, previsto, repo, aoMudar }) {
     abre(`Fala, ${eu.nome}`, el('p', {class:'contagem'}, `${locais.length} ${locais.length === 1 ? 'praia guardada' : 'praias guardadas'} · ${eu.relatos} ${eu.relatos === 1 ? 'relato' : 'relatos'}`),
       ficha, el('div', {class:'rodape-conta'}, excluir));
   }
-  function recebe(d) { google = d.google || ''; redes = d.redes || redes; eu = d.eu || null; if (eu) { const l = [...new Set([...eu.favoritas, ...locais])].filter(id => praias.some(p => p.id === id)); guardaFavoritas(l, l.length !== eu.favoritas.length); } topo(); }
+  function recebe(d) { google = d.google || ''; eu = d.eu || null; if (eu) { const l = [...new Set([...eu.favoritas, ...locais])].filter(id => praias.some(p => p.id === id)); guardaFavoritas(l, l.length !== eu.favoritas.length); } topo(); }
   function topo() { $('avisar').hidden = $('diario').hidden = !(servidor && google); const b = $('conta'); b.hidden = !(servidor && google); b.setAttribute('aria-label', eu ? 'Perfil de ' + eu.nome : 'Entrar'); poe(b, ...(eu ? [rosto(eu.avatar, eu.nome), el('span',{},eu.nome)] : ['Entrar'])); b.onclick = () => eu ? minhaConta() : entra(); }
 
   // ---- relatos
@@ -218,11 +210,6 @@ export function ligaConta({ praias, uf, agora, previsto, repo, aoMudar }) {
   $('contar').onclick=()=>conta(false);
 
   (async () => { try { const d = await api('GET', 'eu'); servidor = true; recebe(d);
-    if (new URLSearchParams(location.search).get('entrada')==='erro') {
-      const motivo=new URLSearchParams(location.search).get('motivo');
-      const motivoOk=/^(facebook|x)-(perfil|acesso|cookie|estado|prazo|cancelado|sessao)-[0-9]{3}$/.test(motivo);
-      history.replaceState(null,'',location.pathname+location.hash);
-      abre('Não deu pra entrar',el('p',{},motivoOk?'Não deu pra completar o login ('+motivo+'). Tente o Google.':'O login foi cancelado ou venceu.'),botao({class:'simples'},()=>entra(),'Tentar de novo'));
-    } } catch { servidor = false; } atualiza(); })();
+  } catch { servidor = false; } atualiza(); })();
   return { favoritas, favorita, praia: id => { praia = id; mostra(); } };
 }

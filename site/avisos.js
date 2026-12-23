@@ -41,7 +41,8 @@ export async function avisos({api,praias,uf,praia,favoritas,abre,caixa}) {
     const sw=await navigator.serviceWorker.ready;
     try { sub ||= await sw.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(chave.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))}); }
     catch(e) {
-      status.textContent='O navegador não conectou ao serviço push ('+e.name+'). No Brave, confira se o serviço de mensagens do Google tá ligado ou tente o Edge.';
+      status.textContent=Notification.permission==='denied'?'Libere as notificações nas permissões deste site.':
+        e.name==='AbortError'?'O serviço de avisos não conectou. Usa Brave? Nas configurações, busque “push”, ligue as mensagens push do Google e reinicie o Brave. Depois, tente de novo.':'Não deu pra conectar aos avisos. Confira a conexão e tente de novo.';
       return;
     }
     await pede('salvar',{inscricao:sub.toJSON(),picos:[...escolhidas],nota:+faixa.value});

@@ -1,5 +1,4 @@
 // As rotas de /api. Tudo que chega do navegador é conferido aqui antes de ir pro livro.
-import { disponiveis, social } from './social.js';
 import { valida } from './push.js';
 import { confereGoogle } from './google.js';
 import { PRAZO, Recusa } from './livro.js';
@@ -80,17 +79,12 @@ function confereRelato(d, praias, agora) {
 }
 
 // livro: o Durable Object (ou o Livro direto, nos testes). praias: Set de ids.
-export async function atende(pedido, { livro, praias, cliente, admin, agora = Date.now(), google = {}, redes = {}, buscaSocial }) {
+export async function atende(pedido, { livro, praias, cliente, admin, agora = Date.now(), google = {} }) {
   try {
     const url = new URL(pedido.url), metodo = pedido.method, rota = url.pathname.replace(/^\/api\//, ''), chave = biscoito(pedido), marca = chave && await resumo(chave);
     // escrita só vinda da própria página: outro site não consegue usar a entrada de ninguém
     if (metodo !== 'GET' && pedido.headers.get('Origin') !== url.origin) throw new Recusa('Pedido de outro site.', 403);
-    const provedor = /^login\/(facebook|x)$/.exec(rota);
-    if (provedor) return social(pedido,provedor[1],{env:redes,agora,busca:buscaSocial,entrar:async(sub,nome)=>{
-      const nova=hex(crypto.getRandomValues(new Uint8Array(32)));
-      await livro.entra({sub,nome:limpo(nome,24)||'Surfista',favoritas:[],dono:false},await resumo(nova),agora);
-      return assa(nova,PRAZO/1000);
-    }});
+    if (rota.startsWith('login/')) throw new Recusa('Esse endereço não existe.', 404);
     if (metodo === 'GET' && /^foto\/[a-f0-9-]{36}$/.test(rota)) {
       const foto = await livro.foto(rota.slice(5));
       if (!foto) throw new Recusa('Foto indisponível.', 404);
@@ -117,7 +111,7 @@ export async function atende(pedido, { livro, praias, cliente, admin, agora = Da
       }
       return json(await livro.ajuste(id,d.acao,d));
     }
-    if (rota === 'eu' && metodo === 'GET') return json({ google: cliente || '', redes:disponiveis(redes), eu: eus(eu) });
+    if (rota === 'eu' && metodo === 'GET') return json({ google: cliente || '', eu: eus(eu) });
     if (rota === 'relatos' && metodo === 'GET') return json({ relatos: await livro.relatos(eu) });
     if (rota === 'entrar' && metodo === 'POST') {
       const d = await corpo(pedido), p = await confereGoogle(d.credencial, cliente, { agora, ...google, identificar: !!admin });
