@@ -31,7 +31,8 @@ export function ligaConta({ praias, uf, agora, previsto, repo, aoMudar }) {
   const carregaGoogle = () => carregaGoogle.feito ||= new Promise((ok, erro) => { const s = el('script', { src: 'https://accounts.google.com/gsi/client', async: '' }); s.onload = ok; s.onerror = () => { carregaGoogle.feito = null; erro(Error('google')); }; document.head.append(s); });
   async function entra(depois) {
     const lugar = el('div', {}, el('p', {}, 'Abrindo o Google…'));
-    const outros=redes.map(k=>botao({class:'simples'},async()=>{
+    // Enquanto o provedor estiver em validação, só aparece no link de teste.
+    const outros=redes.filter(k=>new URLSearchParams(location.search).get('teste')===k).map(k=>botao({class:'simples'},async()=>{
       try {
         const {url}=await api('POST','login/'+k,{});
         if (new URL(url).origin!==(k==='x'?'https://x.com':'https://www.facebook.com')) throw Error();
@@ -218,8 +219,10 @@ export function ligaConta({ praias, uf, agora, previsto, repo, aoMudar }) {
 
   (async () => { try { const d = await api('GET', 'eu'); servidor = true; recebe(d);
     if (new URLSearchParams(location.search).get('entrada')==='erro') {
+      const motivo=new URLSearchParams(location.search).get('motivo');
+      const motivoOk=/^(facebook|x)-(perfil|acesso)-[0-9]{3}$/.test(motivo);
       history.replaceState(null,'',location.pathname+location.hash);
-      abre('Não deu pra entrar',el('p',{},'O login foi cancelado ou venceu.'),botao({class:'simples'},()=>entra(),'Tentar de novo'));
+      abre('Não deu pra entrar',el('p',{},motivoOk?'O provedor recusou o login ('+motivo+'). Tente o Google.':'O login foi cancelado ou venceu.'),botao({class:'simples'},()=>entra(),'Tentar de novo'));
     } } catch { servidor = false; } atualiza(); })();
   return { favoritas, favorita, praia: id => { praia = id; mostra(); } };
 }

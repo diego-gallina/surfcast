@@ -42,7 +42,11 @@ export async function social(pedido,k,{env,agora,busca=fetch,entrar}) {
     }
     const chama=async (u,op)=>{
       const r=await busca(u,{...op,redirect:'error',signal:AbortSignal.timeout(8000)});
-      if (!r.ok) throw Error();
+      if (!r.ok) {
+        const etapa=u===cfg.perfil?'perfil':'acesso';
+        h.set('Location','/?entrada=erro&motivo='+k+'-'+etapa+'-'+r.status);
+        throw Error();
+      }
       return r.json();
     };
     const {access_token}=await chama(cfg.token,{method:'POST',headers,body});
