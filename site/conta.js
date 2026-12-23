@@ -1,6 +1,6 @@
 // Conta com Google, praias guardadas e relatos de quem caiu no mar.
 // Sem o servidor (no GitHub Pages, por exemplo), as praias ficam só neste aparelho e o relato vai pelo GitHub.
-import { avisos } from './avisos.js?v=mar4';
+import { avisos } from './avisos.js?v=mar5';
 import { $, botao, classe, el, guarda, icone, lembra, n1, poe, rotulo, rumo, tamanho } from './pecas.js';
 
 const TAMANHOS = ['Lisa', 'Canela', 'Joelho', 'Cintura', 'Peito', 'Ombro', 'Cabeça', 'Acima da cabeça'];

@@ -1,7 +1,7 @@
 import { Mar } from './mar.js';
 let Mapa, temMapa;
 import { $, ROTULOS, angulo, botao, calmo, classe, corpo, el, guarda, horario, icone, lembra, maiuscula, n1, poe, rapido, relogio, rotulo, rumo, seta, sv, tamanho } from './pecas.js';
-import { ligaConta } from './conta.js?v=mar4';
+import { ligaConta } from './conta.js?v=mar5';
 
 const LADO = { calmo: 'quase parado', terral: 'terral, alisa a onda', 'terral de lado': 'terral meio de lado', lateral: 'de lado', 'maral de lado': 'maral meio de lado', maral: 'maral, bagunça a onda' };
 const FAIXA_VENTO = { calmo: 'calmo', terral: 'terral', 'terral de lado': 'terral', lateral: 'de lado', 'maral de lado': 'maral', maral: 'maral' };
@@ -412,7 +412,7 @@ async function começa() {
   // A leitura da praia não espera pelos arquivos de mapa no 4G.
   let e;
   try {
-    const [mod, ...dados] = await Promise.all([import('./mapa.js?v=mar4'),
+    const [mod, ...dados] = await Promise.all([import('./mapa.js?v=mar5'),
       ...['costa', 'longe', 'regioes'].map(n => pega(`dados/mapa/${n}.json`)),
       P.largo ? pega('dados/mapa/largo.json').catch(() => null) : null]);
     ({ Mapa, temMapa } = mod); e = dados;

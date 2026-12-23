@@ -24,6 +24,8 @@ test('Web Push aceita só serviços de entrega e abre no destinatário de teste'
   const dest=createECDH('prime256v1'), pub=dest.generateKeys(), auth=randomBytes(16);
   const s={endpoint:'https://fcm.googleapis.com/fcm/send/exemplo',keys:{p256dh:pub.toString('base64url'),auth:auth.toString('base64url')}};
   assert.ok(await valida(s));
+  assert.ok(await valida({...s,endpoint:'https://wns2-test.notify.windows.com/w/?token=exemplo12345'}));
+  assert.equal(await valida({...s,endpoint:'https://wns2-test.notify.windows.com/w/'}),false);
   for (const endpoint of ['https://example.org/nao-enviar','http://fcm.googleapis.com/fcm/send/exemplo','https://push.apple.com.example.org/exemplo/teste'])
     assert.equal(await valida({...s,endpoint}),false);
   const msg=escolhe(r,['ule'],6);

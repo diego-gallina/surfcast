@@ -53,6 +53,7 @@ export async function avisos({api,praias,uf,praia,favoritas,abre,caixa}) {
   }),'Testar em 30 s');
   const tirar=botao({class:'simples'},executa(async()=>{
     await pede('tirar'); await sub.unsubscribe(); sub=null;
+    if ('caches' in window) await caches.delete('avisos-v1').catch(()=>{});
     ligado(false); status.textContent='Avisos desligados neste aparelho.';
   }),'Desligar');
   function ligado(sim) {
@@ -61,6 +62,13 @@ export async function avisos({api,praias,uf,praia,favoritas,abre,caixa}) {
   }
   ligado(!!atual.picos);
   status.textContent=atual.picos?'Avisos ligados neste aparelho.':'Você escolhe quando vale o toque.';
+  if (atual.picos && 'caches' in window) {
+    const ultimo=await caches.match('/ultimo-teste').catch(()=>null);
+    if (ultimo) {
+      const t=Number(await ultimo.text());
+      if (Date.now()-t<3600000) status.textContent='Este navegador exibiu o teste às '+new Date(t).toLocaleTimeString('pt-BR')+'.';
+    }
+  }
   const painel=el('div',{class:'painel-avisos'},
     el('p',{},'Às 18h, um aviso com o melhor pico de amanhã entre os que você marcar.'),resumo,lista,
     nota,faixa,el('div',{class:'op-aviso'},...[0,6,7.5,9].map(v=>botao({class:'simples'},()=>{faixa.value=v;pinta()},v===0?'Todo dia':v===6?'6 · Sugestão':n1(v)))),

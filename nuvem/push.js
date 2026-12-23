@@ -13,8 +13,10 @@ export async function gera() {
 export async function valida(s) {
   try {
     const u = new URL(s.endpoint);
-    if (u.protocol !== 'https:' || u.port || u.username || u.password || u.hash || u.pathname.length < 10 ||
+    if (u.protocol !== 'https:' || u.port || u.username || u.password || u.hash ||
         !/^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)?push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/.test(u.hostname)) return false;
+    if (u.pathname.length < 10 && !(u.hostname.endsWith('.notify.windows.com') &&
+        u.pathname==='/w/' && u.searchParams.get('token')?.length>=10)) return false;
     if (dec(s.keys.auth).length !== 16 || dec(s.keys.p256dh).length !== 65) return false;
     await crypto.subtle.importKey('raw', dec(s.keys.p256dh), curva('ECDH'), false, []);
     return true;
