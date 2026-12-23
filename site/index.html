@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Surfcast ES</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Previsão de surf praia a praia em Anchieta e Guarapari, no Espírito Santo: onde e a que horas a onda está melhor, atualizada todo dia.">
+<meta name="theme-color" content="#0b5394">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="manifest" href="manifesto.webmanifest">
+<link rel="preload" href="fontes/caprasimo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<main>
+<section class="mar" id="topo" aria-labelledby="manchete">
+  <canvas id="mar" aria-hidden="true"></canvas>
+  <svg id="terra" aria-hidden="true"></svg>
+  <div class="marca"><strong>Surfcast</strong><span>Anchieta e Guarapari</span></div>
+  <div id="pinos"></div>
+  <div class="fala">
+    <ul id="sinais"></ul>
+    <h1 id="manchete">Lendo o mar…</h1>
+    <p id="frase"></p>
+    <div class="relogio">
+      <label for="hora">Hora no mapa</label>
+      <output id="hora-txt" for="hora"></output>
+      <input type="range" id="hora" min="5" max="18" step="1" value="8">
+    </div>
+  </div>
+</section>
+
+<section class="faixa" aria-labelledby="t-semana">
+  <h2 id="t-semana">A semana nas cinco praias</h2>
+  <p class="ajuda">Nota da melhor janela de cada dia, de 0 a 10. Toque numa nota para abrir.</p>
+  <table class="semana" id="semana"></table>
+  <ul class="legenda" id="legenda" aria-label="O que cada cor quer dizer"></ul>
+</section>
+
+<section class="faixa rosa" id="praia" aria-labelledby="t-praia">
+  <div class="cabeca">
+    <h2 id="t-praia"></h2>
+    <p id="resumo"></p>
+  </div>
+  <div class="duas">
+    <div class="hora-a-hora">
+      <div class="leitura">
+        <button type="button" id="antes" aria-label="Hora anterior">‹</button>
+        <p id="leitura" aria-live="polite"></p>
+        <button type="button" id="depois" aria-label="Próxima hora">›</button>
+      </div>
+      <div id="grafico"></div>
+      <details><summary>Ver em tabela</summary><div class="rolagem"><table id="tabela" class="dados"></table></div></details>
+    </div>
+    <figure class="perto">
+      <div class="quadro"><canvas id="mar-perto" aria-hidden="true"></canvas><svg id="terra-perto" role="img"></svg></div>
+      <figcaption id="legenda-perto"></figcaption>
+    </figure>
+  </div>
+  <div class="tres">
+    <article><h3 id="t-nota"></h3><div id="porque"></div></article>
+    <article><h3 id="t-trens"></h3><div id="trens"></div></article>
+    <article><h3>O lugar</h3><div id="lugar"></div></article>
+  </div>
+</section>
+
+<section class="faixa" aria-labelledby="t-prova">
+  <h2 id="t-prova">Quanto confiar</h2>
+  <div class="provas">
+    <div><b>11 cm</b><h3>Onda em mar aberto</h3><p>Erro médio do modelo contra a boia ES-1, em Linhares, em 2.253 horas de 2023 e 2024.</p></div>
+    <div><b>5 km/h</b><h3>Vento</h3><p>Erro típico da média de três modelos contra a mesma boia, 28% menor que o do GFS sozinho.</p></div>
+    <div><b>3 min</b><h3>Maré</h3><p>Diferença média para a tábua da Marinha em Ubu, em meses que o cálculo não tinha visto.</p></div>
+    <div class="falta"><b>sem prova</b><h3>Tamanho na areia</h3><p>É conta de física sobre a costa e o fundo reais, mas ninguém mede onda nessas praias. Só melhora com quem cai lá.</p></div>
+  </div>
+  <div class="texto">
+  <p>Os números de mar aberto e vento valem para as primeiras horas da previsão. De três dias em diante o erro cresce, e a linha “Confiança” da tabela mostra isso. Lajes e bancos de areia não aparecem no mapa de fundo usado aqui.</p>
+  <p><a class="botao" id="contar" href="https://github.com/diego-gallina/surfcast/issues/new?template=sessao.yml">Contar como estava o mar</a></p>
+  </div>
+</section>
+</main>
+
+<footer class="faixa">
+  <p id="quando"></p>
+  <p>Ondas: MFWAM da Météo-France, por <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0). Vento: <span id="fonte-vento"></span>. Maré: constantes ajustadas à Tábua das Marés 2026 da <a href="https://www.marinha.mil.br/chm/tabuas-de-mare">Marinha do Brasil</a>. Conferência: boia <a href="https://simcosta.furg.br/">SiMCosta</a> ES-1. Costa: © colaboradores do <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Fundo: <a href="https://www.gebco.net/">GEBCO 2020</a>.</p>
+  <p>Feito para surfe. Não use para navegação, e olhe o mar antes de entrar.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

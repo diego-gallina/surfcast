@@ -1,0 +1,45 @@
+name: Como estava o mar
+description: Conte o que você viu na água. É assim que o cálculo de cada praia melhora.
+labels: ["sessão"]
+body:
+  - type: input
+    id: praia
+    attributes:
+      label: Praia
+    validations:
+      required: true
+  - type: input
+    id: quando
+    attributes:
+      label: Dia e hora
+      placeholder: 2026-12-28, 7h
+    validations:
+      required: true
+  - type: dropdown
+    id: tamanho
+    attributes:
+      label: Tamanho das séries, da base ao topo
+      options: ["Lisa", "Canela (até 0,5 m)", "Joelho (0,5 a 0,75 m)", "Cintura (0,75 a 1,1 m)", "Peito (1,1 a 1,45 m)", "Ombro (1,45 a 1,65 m)", "Cabeça (1,65 a 2 m)", "Acima da cabeça"]
+    validations:
+      required: true
+  - type: dropdown
+    id: superficie
+    attributes:
+      label: Como estava a água
+      options: ["Lisa, espelhada", "Boa", "Meio mexida", "Toda mexida"]
+    validations:
+      required: true
+  - type: input
+    id: nota
+    attributes:
+      label: Sua nota, de 0 a 10
+  - type: input
+    id: previsto
+    attributes:
+      label: O que o site dizia
+      description: Já vem preenchido quando você abre por lá.
+  - type: textarea
+    id: mais
+    attributes:
+      label: Algo mais?
+      description: Banco de areia, corrente, laje, onde estava quebrando. Foto ajuda.

@@ -1,0 +1,71 @@
+name: Previsão diária
+
+on:
+  schedule:
+    # 5h07 em Brasília, todo dia. O GitHub às vezes atrasa alguns minutos.
+    - cron: "7 8 * * *"
+  workflow_dispatch:
+  push:
+    paths: ["site/**", "surfcast/**", "dados/praias.json", "dados/alcance.json", "dados/mare_ubu.json", "dados/clima.json", ".github/workflows/previsao.yml"]
+
+concurrency:
+  group: previsao
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pages: read
+
+jobs:
+  gera:
+    # um push em outro ramo não mexe na previsão publicada; o agendamento já roda só no principal
+    if: github.event_name != 'push' || github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      pages: ${{ steps.pages.outputs.tipo }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Calcula a previsão
+        run: python -m surfcast
+      - name: Guarda a previsão e o histórico
+        run: |
+          git config user.name "surfcast"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/dados/previsao.json dados/ultimo dados/historico
+          git diff --cached --quiet && exit 0
+          git commit -m "Previsão de $(TZ=America/Sao_Paulo date +%Y-%m-%d)"
+          for tentativa in 1 2 3; do
+            git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            sleep 5
+          done
+          exit 1
+      - name: O GitHub Pages está ligado?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tipo=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null || true)
+          case "$tipo" in workflow) ;; *) tipo=desligado; echo "::notice::Para publicar o site: Settings > Pages > Source: GitHub Actions" ;; esac
+          echo "tipo=$tipo" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outputs.tipo == 'workflow'
+        with:
+          path: site
+
+  publica:
+    needs: gera
+    if: needs.gera.outputs.pages == 'workflow'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publica.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: publica

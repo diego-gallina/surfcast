@@ -1,0 +1,32 @@
+{
+ "praias": [
+  {
+   "id": "castelhanos", "nome": "Castelhanos", "cidade": "Anchieta", "ponto_modelo": [-20.875, -40.625],
+   "sobre": "Arco de areia virado para sudeste, com recifes na ponta sul e no canto norte. Recebe ondulação de leste a sul.",
+   "certeza": "Os recifes não entram na conta, então perto deles a onda pode vir menor ou quebrar antes."
+  },
+  {
+   "id": "ubu", "nome": "Ubu", "cidade": "Anchieta", "ponto_modelo": [-20.875, -40.625],
+   "sobre": "Enseada em ferradura virada para o sul. O vento nordeste, o mais comum da região, aqui chega de terra.",
+   "certeza": "A onda contorna as pontas para entrar; o tamanho pode errar mais do que numa praia aberta."
+  },
+  {
+   "id": "meaipe", "nome": "Meaípe", "cidade": "Guarapari", "ponto_modelo": [-20.7917, -40.5417],
+   "sobre": "Enseada virada para o sul, atrás de uma ponta e de uma laje. Mansa quase sempre; pede ondulação grande de sul ou sudeste.",
+   "certeza": "É a praia mais incerta das cinco: a laje e a ponta filtram a onda de um jeito que o mapa de fundo não mostra bem."
+  },
+  {
+   "id": "setiba", "nome": "Setibão", "cidade": "Setiba, Guarapari", "ponto_modelo": [-20.625, -40.375],
+   "sobre": "Praia aberta para leste e sudeste, ao lado da enseada de Setiba, que é cercada de pedras e quase não tem onda. As Três Ilhas cortam parte do mar de nordeste.",
+   "certeza": "Praia aberta: aqui a conta costuma ser mais segura.",
+   "camera": "https://ondasonline.com.br/cameras/setiba"
+  },
+  {
+   "id": "ule", "nome": "D’Ulé", "cidade": "Guarapari", "ponto_modelo": [-20.625, -40.375],
+   "sobre": "Cinco quilômetros de praia aberta para leste e sudeste, a que mais recebe onda das cinco. Os bancos de areia mudam a cada ressaca.",
+   "certeza": "Praia aberta: aqui a conta costuma ser mais segura.",
+   "camera": "https://ondasonline.com.br/cameras/1entrada",
+   "mare": {"centro": 0.5, "enchendo": true, "texto": "Prefere meia maré, enchendo. Muito seca, fecha de uma vez; muito cheia, a onda fica gorda."}
+  }
+ ]
+}

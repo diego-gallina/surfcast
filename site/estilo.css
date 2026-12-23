@@ -1,0 +1,173 @@
+@font-face { font-family: Caprasimo; src: url(fontes/caprasimo.woff2) format("woff2"); font-display: swap }
+@font-face { font-family: Figtree; src: url(fontes/figtree.woff2) format("woff2"); font-weight: 300 900; font-display: swap }
+
+/* Azul, branco e rosa: as cores da bandeira do Espírito Santo. */
+:root {
+  color-scheme: light;
+  --papel: #fff; --tinta: #0f2436; --tinta2: #4a6074; --linha: #d9e3eb; --rosado: #fdeff3; --cartao: #fff;
+  --mar-fundo: #0b5394; --mar-raso: #5bb7de; --terra: #f8c9d5; --terra-tinta: #4d1429; --areia: #fff6e6; --forte: #c4165f; --sobre-forte: #fff;
+  --n0: #c1b2b6; --n1: #cc8c9d; --n2: #d25e83; --n3: #c91f64; --n4: #9f0a4b; --n5: #6c0c33;
+  --t0: #2a0713; --t1: #2a0713; --t2: #2a0713; --t3: #fff; --t4: #fff; --t5: #fff;
+  --mare: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --papel: #0c1b29; --tinta: #eaf2f8; --tinta2: #a3b7c8; --linha: #26394a; --rosado: #1c2233; --cartao: #13283a;
+    --mar-fundo: #073760; --mar-raso: #2b83b4; --terra: #5b3044; --terra-tinta: #ffdbe5; --areia: #d9c3a6; --forte: #ec628e; --sobre-forte: #2a0713;
+    --n0: #5d5053; --n1: #895966; --n2: #bc5272; --n3: #f16390; --n4: #fa91ae; --n5: #ffc0cf;
+    --t0: #fff; --t1: #fff; --t2: #fff; --t3: #2a0713; --t4: #2a0713; --t5: #2a0713;
+    --mare: #338ced;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --papel: #0c1b29; --tinta: #eaf2f8; --tinta2: #a3b7c8; --linha: #26394a; --rosado: #1c2233; --cartao: #13283a;
+  --mar-fundo: #073760; --mar-raso: #2b83b4; --terra: #5b3044; --terra-tinta: #ffdbe5; --areia: #d9c3a6; --forte: #ec628e; --sobre-forte: #2a0713;
+  --n0: #5d5053; --n1: #895966; --n2: #bc5272; --n3: #f16390; --n4: #fa91ae; --n5: #ffc0cf;
+  --t0: #fff; --t1: #fff; --t2: #fff; --t3: #2a0713; --t4: #2a0713; --t5: #2a0713;
+  --mare: #338ced;
+}
+
+* { box-sizing: border-box; min-width: 0 }
+body { margin: 0; background: var(--papel); color: var(--tinta); font: 16px/1.5 Figtree, system-ui, -apple-system, "Segoe UI", sans-serif; overflow-x: clip; -webkit-text-size-adjust: 100% }
+h1, h2, .marca strong { font-family: Caprasimo, "Cooper Black", Georgia, serif; font-weight: 400; line-height: 1.08; margin: 0; text-wrap: balance }
+h2 { font-size: clamp(28px, 4.4vw, 42px) }
+h3 { font-size: 18px; line-height: 1.25; margin: 0 0 12px }
+p { margin: 0 }
+a { color: inherit; text-underline-offset: 3px }
+button { font: inherit; color: inherit; cursor: pointer }
+:focus-visible { outline: 3px solid var(--forte); outline-offset: 2px }
+table { border-collapse: collapse }
+
+/* O mapa vivo */
+.mar { position: relative; height: 736px; background: var(--mar-fundo); color: #fff; overflow: hidden; isolation: isolate }
+.mar > canvas, .mar > svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.mar > svg { z-index: 2; pointer-events: none }
+.mar::after { content: ""; position: absolute; inset: auto 0 0; height: 60%; z-index: 1; pointer-events: none;
+  background: linear-gradient(to top, var(--mar-fundo) 48%, transparent) }
+.marca { position: absolute; z-index: 3; top: 18px; left: max(16px, env(safe-area-inset-left)); color: var(--terra-tinta); display: grid; gap: 2px }
+.marca strong { font-size: 26px }
+.marca span { font-size: 14px; font-weight: 500 }
+.pino { position: absolute; z-index: 3; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px 0 4px; border: 0; border-radius: 16px; background: var(--papel); color: var(--tinta);
+  font-weight: 650; font-size: 14px; white-space: nowrap; box-shadow: 0 1px 6px #0b1a2855 }
+.pino.esq { flex-direction: row-reverse; padding: 0 4px 0 11px }
+.pino::before { content: ""; position: absolute; inset: -7px }
+.pino i { font-style: normal; display: grid; place-items: center; min-width: 32px; height: 24px; padding: 0 6px; border-radius: 12px; font-size: 14px; font-weight: 700 }
+.pino[aria-pressed="true"] { outline: 3px solid var(--forte); outline-offset: 0; z-index: 4 }
+.ponto { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--forte); border: 2px solid var(--papel); z-index: 3 }
+.fala { position: absolute; z-index: 3; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); bottom: 18px; display: grid; gap: 10px }
+.fala h1 { font-size: clamp(29px, 7.6vw, 46px) }
+.fala > p { font-size: 16px; line-height: 1.45; max-width: 52ch }
+#sinais { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px 16px; font-size: 14px; font-weight: 600 }
+#sinais li { display: flex; align-items: center; gap: 6px }
+#sinais svg { width: 18px; height: 18px; flex: none }
+.relogio { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; font-size: 14px; font-weight: 600 }
+.relogio output { font-size: 18px; font-weight: 700 }
+.relogio input { grid-column: 1 / -1 }
+input[type="range"] { appearance: none; -webkit-appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer }
+input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: var(--trilho, #ffffff55) }
+input[type="range"]::-moz-range-track { height: 8px; border-radius: 4px; background: var(--trilho, #ffffff55) }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -9px; border-radius: 50%; background: #fff; border: 6px solid var(--n3); box-shadow: 0 1px 5px #0006 }
+input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 6px solid var(--n3) }
+
+/* Faixas */
+.faixa { padding: clamp(36px, 5.5vw, 68px) max(16px, 5vw, env(safe-area-inset-right)) clamp(36px, 5.5vw, 68px) max(16px, 5vw, env(safe-area-inset-left)) }
+.faixa > * { max-width: 1160px; margin-inline: auto }
+.faixa.rosa { background: var(--rosado) }
+.ajuda { margin-top: 8px; color: var(--tinta2) }
+
+/* Notas em cor */
+.n0 { background: var(--n0); color: var(--t0) } .n1 { background: var(--n1); color: var(--t1) } .n2 { background: var(--n2); color: var(--t2) }
+.n3 { background: var(--n3); color: var(--t3) } .n4 { background: var(--n4); color: var(--t4) } .n5 { background: var(--n5); color: var(--t5) }
+
+.semana { width: 100%; margin-top: 22px; table-layout: fixed; border-spacing: 3px; border-collapse: separate }
+.semana thead td { width: 98px }
+.semana th { font-weight: 600; font-size: 14px; text-align: center; padding: 4px 0; line-height: 1.2 }
+.semana thead span { display: block; font-size: 17px; font-weight: 700 }
+.semana th[scope="row"] { text-align: left; font-size: 15px; padding-right: 6px }
+.semana th button { border: 0; background: none; padding: 0; text-align: left; font-weight: 650; min-height: 44px }
+.semana td { padding: 0; text-align: center }
+.semana td button { width: 100%; height: 46px; border: 0; border-radius: 7px; font-weight: 700; font-size: 16px; padding: 0 }
+.semana td button[aria-pressed="true"] { outline: 3px solid var(--tinta); outline-offset: 1px }
+.semana tfoot th, .semana tfoot td { font-size: 14px; font-weight: 500; color: var(--tinta2); padding-top: 8px }
+.semana tfoot span { display: block; border-top: 2px solid var(--linha); padding-top: 4px }
+.legenda { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0; margin-top: 18px; font-size: 14px; color: var(--tinta2) }
+.legenda li { display: flex; align-items: center; gap: 7px }
+.legenda i { width: 18px; height: 12px; border-radius: 3px }
+
+/* A praia */
+.cabeca { display: grid; gap: 10px }
+.cabeca p { font-size: 17px; max-width: 64ch }
+.duas { display: grid; gap: 28px; margin-top: 26px }
+.hora-a-hora, .perto { margin: 0 }
+.leitura { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 6px; margin-bottom: 8px }
+.leitura button { height: 44px; border: 1px solid var(--linha); border-radius: 10px; background: var(--cartao); font-size: 24px; line-height: 1 }
+.leitura p { text-align: center; font-size: 15px; line-height: 1.35; min-height: 62px; display: grid; align-content: center }
+.leitura b { font-size: 19px; display: block }
+#grafico svg { display: block; width: 100%; touch-action: pan-y; cursor: crosshair }
+#grafico text { font-size: 13px; fill: var(--tinta2); paint-order: stroke; stroke: var(--rosado); stroke-width: 4px; stroke-linejoin: round }
+#grafico .titulo { font-weight: 650; fill: var(--tinta) }
+#grafico .grade { stroke: var(--linha); stroke-width: 1 }
+#grafico .mira { stroke: var(--tinta2); stroke-width: 1.5 }
+#grafico .escolhida { font-weight: 750; fill: var(--tinta); paint-order: stroke; stroke: var(--rosado); stroke-width: 7px }
+details { margin-top: 10px }
+summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; color: var(--tinta2) }
+summary::before { content: "+"; width: 20px; font-size: 20px } details[open] summary::before { content: "–" }
+.rolagem { overflow-x: auto }
+.dados { width: 100%; min-width: 560px; font-size: 14px; font-variant-numeric: tabular-nums }
+.dados th, .dados td { text-align: left; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--linha); white-space: nowrap }
+.dados tr[aria-current] td, .dados tr[aria-current] th { font-weight: 700 }
+.quadro { position: relative; aspect-ratio: 1; max-width: 560px; border-radius: 14px; overflow: hidden; background: var(--mar-fundo) }
+.quadro > * { position: absolute; inset: 0; width: 100%; height: 100% }
+.quadro text { font-weight: 650; font-size: 14px; fill: #fff; paint-order: stroke; stroke: var(--mar-fundo); stroke-width: 4px; stroke-linejoin: round }
+.quadro text.em-terra { fill: var(--terra-tinta); stroke: var(--terra) }
+figcaption { margin-top: 10px; font-size: 14px; color: var(--tinta2); max-width: 60ch }
+.tres { display: grid; gap: 34px; margin-top: 38px }
+.parcela { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin-bottom: 14px; font-size: 15px }
+.parcela b { font-weight: 650 }
+.parcela small { grid-column: 1 / -1; font-size: 14px; color: var(--tinta2) }
+.barra { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--forte) 20%, transparent); overflow: hidden }
+.barra i { display: block; height: 100%; border-radius: 4px; background: var(--forte) }
+.aviso { font-size: 15px; padding-top: 2px }
+.trem { display: grid; grid-template-columns: 34px 1fr; gap: 0 10px; margin-bottom: 16px; font-size: 15px }
+.trem svg { width: 30px; height: 30px; grid-row: 1 / 3 }
+.trem b { font-weight: 650 }
+.trem span { color: var(--tinta2); font-size: 14px }
+#lugar p + p { margin-top: 10px }
+#lugar .menor { font-size: 14px; color: var(--tinta2) }
+
+/* Provas */
+.provas { display: grid; gap: 26px; margin-top: 26px }
+.provas b { font-size: clamp(34px, 4.6vw, 46px); font-weight: 750; line-height: 1; letter-spacing: -.02em; color: var(--forte) }
+.provas h3 { margin: 8px 0 4px }
+.provas p { font-size: 15px; color: var(--tinta2) }
+.provas .falta b { color: var(--tinta2); font-size: clamp(26px, 3.4vw, 34px); line-height: 1.3 }
+.texto { margin-top: 28px }
+.texto p { max-width: 72ch }
+.texto p + p { margin-top: 24px }
+.botao { display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 24px; background: var(--forte); color: var(--sobre-forte); font-weight: 700; text-decoration: none }
+footer { background: var(--mar-fundo); color: #fff; font-size: 14px }
+footer p + p { margin-top: 10px }
+.erro { padding: 14px 16px; border-radius: 10px; background: var(--rosado); color: var(--tinta) }
+
+@media (min-width: 600px) {
+  .marca strong { font-size: 32px }
+  .fala { width: min(100% - 32px, 560px); bottom: 24px }
+  .provas { grid-template-columns: 1fr 1fr }
+  .semana thead td { width: 128px }
+  .semana th[scope="row"] { font-size: 16px }
+  .semana td button { height: 48px; font-size: 17px }
+}
+@media (min-width: 900px) {
+  .mar { height: 660px }
+  .mar::after { height: 100%; background: linear-gradient(330deg, var(--mar-fundo) 34%, transparent 62%) }
+  .marca { left: max(24px, env(safe-area-inset-left)) }
+  .fala { left: auto; right: max(24px, 4vw); bottom: 28px; width: min(46%, 540px); gap: 12px }
+}
+@media (min-width: 960px) {
+  .duas { grid-template-columns: 1.35fr 1fr; gap: 44px }
+  .tres { grid-template-columns: 1fr 1fr 1fr; gap: 48px }
+  .provas { grid-template-columns: repeat(4, 1fr); gap: 32px }
+}
+@media (prefers-reduced-motion: no-preference) { .barra i { transition: width .25s } }

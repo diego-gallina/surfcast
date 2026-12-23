@@ -1,0 +1,142 @@
+{
+ "estacao": "Terminal da Ponta do Ubu (Anchieta, ES)",
+ "lat": -20.788,
+ "lon": -40.57,
+ "origem": "Ajuste harmônico à Tábua das Marés 2026 da Marinha do Brasil (CHM), estação 37",
+ "prova": {
+  "mares": 360,
+  "achadas": 360,
+  "erro_min": 3.4,
+  "p95_min": 11.0,
+  "max_min": 39.0,
+  "erro_m": 0.01,
+  "max_m": 0.031
+ },
+ "nivel_medio": 0.8435,
+ "componentes": {
+  "SA": {
+   "amplitude": 0.00023,
+   "fase": 108.595
+  },
+  "SSA": {
+   "amplitude": 0.00109,
+   "fase": 302.279
+  },
+  "MM": {
+   "amplitude": 0.00054,
+   "fase": 285.157
+  },
+  "MSF": {
+   "amplitude": 0.00025,
+   "fase": 339.58
+  },
+  "MF": {
+   "amplitude": 0.00168,
+   "fase": 347.281
+  },
+  "Q1": {
+   "amplitude": 0.02572,
+   "fase": 204.272
+  },
+  "O1": {
+   "amplitude": 0.08905,
+   "fase": 230.296
+  },
+  "M1": {
+   "amplitude": 0.00256,
+   "fase": 71.831
+  },
+  "P1": {
+   "amplitude": 0.01639,
+   "fase": 296.056
+  },
+  "K1": {
+   "amplitude": 0.04468,
+   "fase": 119.349
+  },
+  "J1": {
+   "amplitude": 0.00048,
+   "fase": 206.593
+  },
+  "OO1": {
+   "amplitude": 0.00299,
+   "fase": 303.621
+  },
+  "2N2": {
+   "amplitude": 0.0172,
+   "fase": 190.347
+  },
+  "MU2": {
+   "amplitude": 0.02639,
+   "fase": 178.981
+  },
+  "N2": {
+   "amplitude": 0.06152,
+   "fase": 186.328
+  },
+  "NU2": {
+   "amplitude": 0.02572,
+   "fase": 182.225
+  },
+  "M2": {
+   "amplitude": 0.45739,
+   "fase": 177.721
+  },
+  "LDA2": {
+   "amplitude": 0.0018,
+   "fase": 190.612
+  },
+  "L2": {
+   "amplitude": 0.02286,
+   "fase": 13.404
+  },
+  "T2": {
+   "amplitude": 0.0141,
+   "fase": 187.225
+  },
+  "S2": {
+   "amplitude": 0.24719,
+   "fase": 187.056
+  },
+  "K2": {
+   "amplitude": 0.06588,
+   "fase": 185.329
+  },
+  "M3": {
+   "amplitude": 0.00777,
+   "fase": 51.616
+  },
+  "MK3": {
+   "amplitude": 0.0009,
+   "fase": 187.511
+  },
+  "SK3": {
+   "amplitude": 0.0045,
+   "fase": 264.887
+  },
+  "MN4": {
+   "amplitude": 0.00609,
+   "fase": 215.267
+  },
+  "M4": {
+   "amplitude": 0.01187,
+   "fase": 240.395
+  },
+  "MS4": {
+   "amplitude": 0.00654,
+   "fase": 311.144
+  },
+  "S4": {
+   "amplitude": 0.00044,
+   "fase": 82.391
+  },
+  "M6": {
+   "amplitude": 0.00778,
+   "fase": 17.025
+  },
+  "2MS6": {
+   "amplitude": 0.00481,
+   "fase": 52.48
+  }
+ }
+}
