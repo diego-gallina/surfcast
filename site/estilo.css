@@ -326,7 +326,7 @@ footer p + p { margin-top: 10px }
 :root[data-paleta="neon"] {
   --papel:#fff9fe; --claro:#f0efff; --cartao:#ffffff; --tinta:#171440; --tinta2:#514c78; --linha:#d6d1f8;
   --mar-raso:#8dffe1; --mar-meio:#4be4fc; --mar-fundo:#56b5ff; --mar-abismo:#5145e8;
-  --terra:#f5e7fc; --areia:#ffbfdc; --beira:#ec74b6; --mata:#caf5ea; --cidade:#e7d7ff; --rua:#fff; --rodovia:#f496ce; --nome:#473275;
+  --terra:#ffc1df; --areia:#ffbfdc; --beira:#ec74b6; --mata:#f8a5d5; --cidade:#ffacd3; --rua:#fff; --rodovia:#f496ce; --nome:#473275;
   --sol:#ff61b7; --sobre-sol:#240634; --faixa:#bbffe7; --sobre-faixa:#102946; --banda:#efe8ff;
   --acao:#3d36c8; --sobre-acao:#fff; --forte:#bc0065; --swell:#26248f; --vento:#cb006a; --mare:#2857d7; --janela:#defbf4;
   --n0:#e0e1f3; --n1:#6ccffc; --n2:#ffd96c; --n3:#40f0ad; --n4:#007957; --n5:#8733d3;
@@ -337,7 +337,7 @@ footer p + p { margin-top: 10px }
 :root[data-paleta="neon"][data-theme="dark"] {
   --papel:#09091f; --claro:#11112c; --cartao:#181735; --tinta:#f6f4ff; --tinta2:#c0bce3; --linha:#414072;
   --mar-raso:#0c8f8c; --mar-meio:#1257aa; --mar-fundo:#202c84; --mar-abismo:#100c39;
-  --terra:#1d143b; --areia:#ec63a6; --beira:#fc6fce; --mata:#123739; --cidade:#322354; --rua:#4b3b7a; --rodovia:#95589c; --nome:#e3cef9;
+  --terra:#57183f; --areia:#ec63a6; --beira:#fc6fce; --mata:#721c50; --cidade:#862655; --rua:#4b3b7a; --rodovia:#95589c; --nome:#e3cef9;
   --sol:#ff66bc; --sobre-sol:#210a32; --faixa:#102f38; --sobre-faixa:#8bffdd; --banda:#191634;
   --acao:#58ebff; --sobre-acao:#071b2e; --forte:#ff75ba; --swell:#65fff0; --vento:#ff74c3; --mare:#70aaff; --janela:#203d55;
   --n0:#42435c; --n1:#59c6ff; --n2:#ffdb68; --n3:#4af8ae; --n4:#00805c; --n5:#d094ff;
@@ -392,4 +392,27 @@ dialog:has(.perfil) h2 { margin-bottom:4px }
   .previa .rosto { width:60px; height:60px }
   .envio .simples { padding-inline:12px; font-size:14px }
   .desenhos { column-gap:3px }
+}
+
+.atalhos-mar,.op-aviso,.meu-mar { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:10px }
+.atalhos-mar { margin:18px 10px 10px }
+.atalhos-mar #grupo:not([hidden]) { margin:0 }
+.meu-mar { padding:0 14px 18px; font-weight:650; text-align:center }
+.meu-mar select { font:inherit; color:var(--tinta); background:var(--cartao); border:1.5px solid var(--linha); border-radius:22px; padding:10px; margin:4px }
+#sugere:empty { display:none }
+#sugere button { white-space:normal }
+.painel-avisos,.sessoes { display:grid; gap:12px; margin:14px 0 }
+.painel-avisos input[type=range] { width:100%; margin:0 }
+.picos { overflow:auto; max-height:min(25dvh,220px); border:1px solid var(--linha); border-radius:16px; padding:4px 12px }
+.picos label,.ficha label.privado { display:flex; align-items:center; gap:10px; min-height:44px; cursor:pointer }
+.picos input,.ficha label.privado input[type=checkbox] { width:21px; height:21px; min-height:0; accent-color:var(--azul); margin:0 }
+.op-aviso { justify-content:flex-start; gap:8px }
+.op-aviso .simples,.op-aviso .botao { font-size:14px; padding-inline:12px }
+.sessoes article { border-top:1px solid var(--linha); padding:14px 0; overflow-wrap:anywhere }
+.sessoes .excluir { margin-left:14px }
+#caixa > p + .botao { margin-top:14px }
+#acerto { margin-top:6px }
+@media(max-width:420px) {
+  dialog:has(.painel-avisos) { padding:20px 16px }
+  .op-aviso .simples,.op-aviso .botao { padding-inline:9px; font-size:13px }
 }

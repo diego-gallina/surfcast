@@ -1,5 +1,6 @@
 // Conta com Google, praias guardadas e relatos de quem caiu no mar.
 // Sem o servidor (no GitHub Pages, por exemplo), as praias ficam só neste aparelho e o relato vai pelo GitHub.
+import { avisos } from './avisos.js?v=mar3';
 import { $, botao, classe, el, guarda, icone, lembra, n1, poe, rotulo, rumo, tamanho } from './pecas.js';
 
 const TAMANHOS = ['Lisa', 'Canela', 'Joelho', 'Cintura', 'Peito', 'Ombro', 'Cabeça', 'Acima da cabeça'];
@@ -137,11 +138,16 @@ export function ligaConta({ praias, uf, agora, previsto, repo, aoMudar }) {
       ficha, el('div', {class:'rodape-conta'}, excluir));
   }
   function recebe(d) { google = d.google || ''; eu = d.eu || null; if (eu) { const l = [...new Set([...eu.favoritas, ...locais])].filter(id => praias.some(p => p.id === id)); guardaFavoritas(l, l.length !== eu.favoritas.length); } topo(); }
-  function topo() { const b = $('conta'); b.hidden = !(servidor && google); b.setAttribute('aria-label', eu ? 'Perfil de ' + eu.nome : 'Entrar'); poe(b, ...(eu ? [rosto(eu.avatar, eu.nome), el('span',{},eu.nome)] : ['Entrar'])); b.onclick = () => eu ? minhaConta() : entra(); }
+  function topo() { $('avisar').hidden = $('diario').hidden = !(servidor && google); const b = $('conta'); b.hidden = !(servidor && google); b.setAttribute('aria-label', eu ? 'Perfil de ' + eu.nome : 'Entrar'); poe(b, ...(eu ? [rosto(eu.avatar, eu.nome), el('span',{},eu.nome)] : ['Entrar'])); b.onclick = () => eu ? minhaConta() : entra(); }
 
   // ---- relatos
   const quando = r => { const h = agora(), d = Math.round((Date.parse(h.data) - Date.parse(r.data)) / 864e5); return `${d === 0 ? 'hoje' : d === 1 ? 'ontem' : r.data.slice(8) + '/' + r.data.slice(5, 7)}, ${r.hora}h`; };
+  let placar = {};
   function mostra() {
+    const p=placar[praia];
+    $('acerto').textContent = !praia || !servidor ? '' : 'Série em '+nome(praia)+' · '+
+      (p?.n >= 10 ? 'A previsão da véspera bateu com o tamanho em '+p.iguais+' de '+p.n+' relatos nos últimos 90 dias.' :
+      (p?.n || 0)+'/10 relatos pra começar a conferir o tamanho da véspera.');
     const l = relatos.filter(r => praia && uf(r.praia) === uf(praia)).sort((a, b) => (b.praia === praia) - (a.praia === praia) || b.id - a.id).slice(0, 12);
     $('ajuda-comunidade').textContent = servidor ? `Quem caiu ${uf(praia) === 'SP' ? 'na Baixada' : 'no ES'} conta como tá. Bateu com a previsão?` : 'Caiu no mar? Conte como tava. É o que mais ajuda a acertar a previsão da sua praia.';
     const acao = f => async function faz() { if (!eu) return entra(faz); try { await f(); await atualiza(); } catch (e) { abre('Opa'); falha(e); } };
@@ -151,23 +157,57 @@ export function ligaConta({ praias, uf, agora, previsto, repo, aoMudar }) {
         r.meu || eu?.dono ? botao({ class: 'simples' }, acao(() => api('DELETE', `relatos/${r.id}`)), 'Apagar') : botao({ class: 'simples' }, acao(async () => { await api('POST', `relatos/${r.id}/denuncia`); abre('Valeu pelo toque', el('p', {}, 'O relato vai ser revisto.')); }), 'Denunciar')))),
       servidor && !l.length ? el('p', { class: 'ajuda' }, 'Ninguém contou nada ainda. Caiu hoje? Abre a fila.') : null);
   }
-  async function atualiza() { if (!servidor) return mostra(); try { relatos = (await api('GET', 'relatos')).relatos; } catch (e) { console.error(e); } mostra(); }
+  async function atualiza() { if (!servidor) return mostra(); try { relatos = (await api('GET', 'relatos')).relatos; placar = await api('GET','acerto'); } catch (e) { console.error(e); } mostra(); }
 
-  function conta() {
+  function conta(soMeu = false) {
     const a = agora(), semLogin = !(servidor && google);
     if (semLogin) { const p = praias.find(x => x.id === praia), v = previsto(praia, a.data, a.hora); window.open(`${repo}?${new URLSearchParams({ template: 'sessao.yml', title: `${p.nome}, ${a.data}`, praia: `${p.nome}, ${p.cidade}`, quando: `${a.data}, ${a.hora}h`, previsto: v ? `nota ${n1(v.nota)}, ${tamanho(v.hb)}, ${rumo(v.dir)} ${n1(v.tp)} s, vento ${rumo(v.vdir)} ${v.kmh} km/h` : '' })}`, '_blank', 'noopener'); return; }
-    if (!eu) return entra(conta);
+    if (!eu) return entra(() => conta(soMeu));
     const op = (l, v) => l.map(x => { const [k, t] = Array.isArray(x) ? x : [x, x]; const o = el('option', { value: k }, t); if (String(k) === String(v)) o.selected = true; return o; });
     const onde = el('select', {}, ...op(praias.map(p => [p.id, `${p.nome}, ${p.cidade.split(', ').at(-1)}`]), praia)), limite = new Date(Date.parse(a.data) - 6 * 864e5).toISOString().slice(0, 10);
     const dia = el('input', { type: 'date', value: a.data, max: a.data, min: limite, required: '' }), hora = el('select', {}, ...op(Array.from({ length: 14 }, (_, k) => [k + 5, `${k + 5}h`]), Math.min(18, Math.max(5, a.hora - 1))));
+    if (a.hora < 5) dia.value = new Date(Date.parse(a.data)-864e5).toISOString().slice(0,10);
     const tam = el('select', {}, ...op(TAMANHOS, 'Joelho')), agua = el('select', {}, ...op(AGUAS, 'Boa')), nota = el('input', { type: 'range', min: 0, max: 10, step: .5, value: 5 }), diz = el('small', {}), texto = el('textarea', { rows: 3, maxlength: 280, placeholder: 'Banco, corrente, crowd, onde tava quebrando…' });
     const pinta = () => { diz.textContent = `${n1(+nota.value).replace(',0', '')}, ${rotulo(+nota.value).toLowerCase()}`; }; nota.oninput = pinta; pinta();
+    const privado=el('input',{type:'checkbox'}), ajuda=el('small',{}), enviar=el('button',{class:'botao'});
+    privado.checked=soMeu;
+    privado.onchange=()=>{
+      ajuda.textContent=privado.checked?'Fica no seu diário, fora do feed e da conferência.':'Vai pro diário e pro feed com seu nome. Ajuda a conferir a previsão.';
+      enviar.textContent=privado.checked?'Guardar no diário':'Compartilhar relato';
+    };
+    privado.onchange();
     const ficha = el('form', { class: 'ficha' }, el('label', {}, 'Praia', onde), el('div', { class: 'lado' }, el('label', {}, 'Dia', dia), el('label', {}, 'Hora', hora)), el('div', { class: 'lado' }, el('label', {}, 'Tamanho das séries', tam), el('label', {}, 'Água', agua)), el('label', {}, 'Sua nota ', diz, nota), el('label', {}, 'Conta mais, se quiser', texto),
-      el('small', {}, 'Aparece pra todo mundo com o nome que você escolheu, e entra na conferência da previsão.'), el('button', { class: 'botao' }, 'Contar'));
-    ficha.onsubmit = async e => { e.preventDefault(); const b = ficha.querySelector('.botao'); b.disabled = true; try { await api('POST', 'relatos', { praia: onde.value, data: dia.value, hora: +hora.value, tamanho: tam.value, agua: agua.value, nota: +nota.value, texto: texto.value, previsto: previsto(onde.value, dia.value, +hora.value) }); eu.relatos++; caixa.close(); await atualiza(); $('comunidade').scrollIntoView(); } catch (x) { falha(x); b.disabled = false; } };
+      el('label',{class:'privado'},privado,'Só pra mim'), ajuda, enviar);
+    ficha.onsubmit = async e => { e.preventDefault(); const b = ficha.querySelector('.botao'); b.disabled = true; try { await api('POST', 'relatos', { privado:privado.checked, praia: onde.value, data: dia.value, hora: +hora.value, tamanho: tam.value, agua: agua.value, nota: +nota.value, texto: texto.value, previsto: previsto(onde.value, dia.value, +hora.value) }); eu.relatos++; caixa.close(); if (privado.checked) return diario(); await atualiza(); $('comunidade').scrollIntoView(); } catch (x) { falha(x); b.disabled = false; } };
     abre('Como tava o mar?', ficha);
   }
-  $('contar').onclick = conta;
+  async function diario() {
+    if (!eu) return entra(diario);
+    abre('Meu diário',el('p',{},'Abrindo suas sessões…'));
+    try {
+      const {sessoes}=await api('GET','diario');
+      if (!caixa.open) return;
+      const lista=el('div',{class:'sessoes'});
+      for (const r of sessoes) {
+        const excluir=botao({class:'excluir'},()=>{
+          abre('Apagar essa sessão?',el('p',{},nome(r.praia)+' · '+quando(r)),
+            el('div',{class:'linha-botoes'},botao({class:'simples'},diario,'Voltar'),
+            botao({class:'excluir'},async()=>{
+              try { await api('DELETE','relatos/'+r.id); eu.relatos--; await atualiza(); diario(); } catch(e) { falha(e); }
+            },'Apagar de vez')));
+        },'Apagar');
+        lista.append(el('article',{},el('strong',{},nome(r.praia)+' · '+quando(r)),
+          el('p',{},r.tamanho+' · Água '+r.agua.toLowerCase()),r.texto?el('p',{},r.texto):null,
+          el('small',{},r.privado?'Só pra mim':'Compartilhado'),excluir));
+      }
+      abre('Meu diário',el('p',{},sessoes.length?'Suas últimas sessões, sem ranking.':'Guarde uma lembrança do seu dia no mar.'),
+        botao({class:'botao'},()=>conta(true),'Registrar sessão'),lista);
+    } catch(e) { falha(e); }
+  }
+  const configura=()=>eu?avisos({api,praias,uf,praia,favoritas:favoritas(),abre,caixa}).catch(falha):entra(configura);
+  $('avisar').onclick=configura;
+  $('diario').onclick=diario;
+  $('contar').onclick=()=>conta(false);
 
   (async () => { try { const d = await api('GET', 'eu'); servidor = true; recebe(d); } catch { servidor = false; } atualiza(); })();
   return { favoritas, favorita, praia: id => { praia = id; mostra(); } };

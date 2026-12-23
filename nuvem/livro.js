@@ -11,6 +11,9 @@ export class Livro {
   constructor(sql) {
     this.sql = sql;
     for (const c of [
+      'CREATE TABLE IF NOT EXISTS privados (relato INTEGER PRIMARY KEY)',
+      'CREATE TABLE IF NOT EXISTS vespera (data TEXT, praia TEXT, hora INTEGER, hb REAL, PRIMARY KEY(data,praia,hora))',
+      'CREATE TABLE IF NOT EXISTS avisos (destino TEXT PRIMARY KEY, pessoa TEXT, inscricao TEXT, picos TEXT, nota REAL, teste INTEGER DEFAULT 0, enviado TEXT, fila TEXT, tentativas INTEGER DEFAULT 0)',
       'CREATE TABLE IF NOT EXISTS pessoas (id TEXT PRIMARY KEY, nome TEXT NOT NULL, dono INTEGER NOT NULL DEFAULT 0, favoritas TEXT NOT NULL DEFAULT \'[]\', desde INTEGER NOT NULL)',
       'CREATE TABLE IF NOT EXISTS entradas (chave TEXT PRIMARY KEY, pessoa TEXT NOT NULL, ate INTEGER NOT NULL)',
       'CREATE TABLE IF NOT EXISTS relatos (id INTEGER PRIMARY KEY AUTOINCREMENT, pessoa TEXT NOT NULL, praia TEXT NOT NULL, data TEXT NOT NULL, hora INTEGER NOT NULL, tamanho TEXT NOT NULL, agua TEXT NOT NULL, nota REAL NOT NULL, texto TEXT NOT NULL, previsto TEXT, criado INTEGER NOT NULL)',
@@ -47,7 +50,7 @@ export class Livro {
   guarda(id, favoritas) { this.sql.exec('UPDATE pessoas SET favoritas = ? WHERE id = ?', JSON.stringify(favoritas), id); }
   apagaPessoa(id) {
     for (const r of this.todos('SELECT id FROM relatos WHERE pessoa = ?', id)) this.limpa(r.id);
-    for (const t of ['valeus', 'denuncias', 'entradas', 'avatares']) this.sql.exec(`DELETE FROM ${t} WHERE pessoa = ?`, id);
+    for (const t of ['valeus', 'denuncias', 'entradas', 'avatares', 'avisos']) this.sql.exec(`DELETE FROM ${t} WHERE pessoa = ?`, id);
     this.sql.exec('DELETE FROM pessoas WHERE id = ?', id);
   }
 
@@ -55,23 +58,43 @@ export class Livro {
     if (this.um('SELECT COUNT(*) AS n FROM relatos WHERE pessoa = ? AND criado > ?', id, agora - DIA).n >= POR_DIA) throw new Recusa('Por hoje já deu: são 12 relatos por dia.', 429);
     if (this.um('SELECT id FROM relatos WHERE pessoa = ? AND praia = ? AND data = ? AND hora = ?', id, r.praia, r.data, r.hora)) throw new Recusa('Você já contou essa praia nesse horário.', 409);
     this.sql.exec('INSERT INTO relatos (pessoa, praia, data, hora, tamanho, agua, nota, texto, previsto, criado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', id, r.praia, r.data, r.hora, r.tamanho, r.agua, r.nota, r.texto, r.previsto ? JSON.stringify(r.previsto) : null, agora);
+    if (r.privado) this.sql.exec('INSERT INTO privados SELECT id FROM relatos WHERE pessoa=? AND praia=? AND data=? AND hora=?',id,r.praia,r.data,r.hora);
+  }
+  diario(id) {
+    return this.todos(`SELECT r.id,praia,data,hora,tamanho,agua,texto,privados.relato IS NOT NULL AS privado
+      FROM relatos r LEFT JOIN privados ON privados.relato=r.id WHERE pessoa=? ORDER BY data DESC,hora DESC LIMIT 100`,id);
+  }
+  acerto() {
+    // Uma leitura por pessoa, praia e dia. Só entra a previsão salva na véspera.
+    const praias = {};
+    for (const r of this.todos(`SELECT * FROM (
+      SELECT r.praia,r.tamanho,v.hb,ROW_NUMBER() OVER(PARTITION BY r.pessoa,r.praia,r.data ORDER BY r.id DESC) AS pos
+      FROM relatos r JOIN vespera v USING(praia,data,hora)
+      WHERE r.data >= date('now','-90 days') AND r.id NOT IN (SELECT relato FROM privados)
+      AND (SELECT COUNT(*) FROM denuncias WHERE relato=r.id)<3) WHERE pos=1`)) {
+      const faixa = [.3,.5,.75,1.1,1.45,1.65,2,Infinity].findIndex(x=>r.hb<x);
+      const p = praias[r.praia] ||= {n:0,iguais:0};
+      p.n++;
+      if (['Lisa','Canela','Joelho','Cintura','Peito','Ombro','Cabeça','Acima da cabeça'][faixa]===r.tamanho) p.iguais++;
+    }
+    return praias;
   }
   // o que todo mundo vê: sem id de ninguém. `eu` só diz o que é da própria pessoa.
   relatos(eu, limite = 60) {
     return this.todos(`SELECT r.*, p.nome, a.chave AS avatar, (SELECT COUNT(*) FROM valeus v WHERE v.relato = r.id) AS valeu, (SELECT COUNT(*) FROM denuncias d WHERE d.relato = r.id) AS denuncias, EXISTS(SELECT 1 FROM valeus v WHERE v.relato = r.id AND v.pessoa = ?) AS dei
-      FROM relatos r JOIN pessoas p ON p.id = r.pessoa LEFT JOIN avatares a ON a.pessoa = p.id ORDER BY r.id DESC LIMIT ?`, eu?.id || '', limite)
+      FROM relatos r JOIN pessoas p ON p.id = r.pessoa LEFT JOIN avatares a ON a.pessoa = p.id WHERE r.id NOT IN (SELECT relato FROM privados) ORDER BY r.id DESC LIMIT ?`, eu?.id || '', limite)
       .filter(r => r.denuncias < SOME || eu?.dono || r.pessoa === eu?.id)
       .map(r => ({ id: r.id, nome: r.nome, ...(r.avatar ? { avatar: r.avatar } : {}), praia: r.praia, data: r.data, hora: r.hora, tamanho: r.tamanho, agua: r.agua, nota: r.nota, texto: r.texto, previsto: r.previsto ? JSON.parse(r.previsto) : null, valeu: r.valeu, dei: !!r.dei, meu: r.pessoa === eu?.id, ...(eu?.dono && r.denuncias ? { denuncias: r.denuncias } : {}) }));
   }
-  limpa(relato) { for (const t of ['valeus', 'denuncias']) this.sql.exec(`DELETE FROM ${t} WHERE relato = ?`, relato); this.sql.exec('DELETE FROM relatos WHERE id = ?', relato); }
+  limpa(relato) { for (const t of ['valeus', 'denuncias', 'privados']) this.sql.exec(`DELETE FROM ${t} WHERE relato = ?`, relato); this.sql.exec('DELETE FROM relatos WHERE id = ?', relato); }
   apaga(eu, relato) {
     const r = this.um('SELECT pessoa FROM relatos WHERE id = ?', relato);
     if (!r) throw new Recusa('Esse relato já não existe.', 404);
-    if (r.pessoa !== eu.id && !eu.dono) throw new Recusa('Esse relato é de outra pessoa.', 403);
+    if (r.pessoa !== eu.id && (!eu.dono || this.um('SELECT relato FROM privados WHERE relato=?',relato))) throw new Recusa('Esse relato é de outra pessoa.', 403);
     this.limpa(relato);
   }
   marca(tabela, eu, relato) {
-    if (!this.um('SELECT id FROM relatos WHERE id = ?', relato)) throw new Recusa('Esse relato já não existe.', 404);
+    if (!this.um('SELECT id FROM relatos WHERE id = ? AND id NOT IN (SELECT relato FROM privados)', relato)) throw new Recusa('Esse relato já não existe.', 404);
     if (tabela === 'valeus' && this.um('SELECT 1 AS s FROM valeus WHERE relato = ? AND pessoa = ?', relato, eu.id)) this.sql.exec('DELETE FROM valeus WHERE relato = ? AND pessoa = ?', relato, eu.id);
     else this.sql.exec(`INSERT OR IGNORE INTO ${tabela === 'valeus' ? 'valeus' : 'denuncias'} (relato, pessoa) VALUES (?, ?)`, relato, eu.id);
   }

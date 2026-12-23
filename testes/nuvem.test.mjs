@@ -84,7 +84,7 @@ test('relato: aparece pra todos, sem identificar a conta, e recusa bobagem', asy
 
 test('limite de relatos por dia', async () => {
   const s = site(), b = await s.entra('1', 'Diego'), codigos = [];
-  for (let k = 0; k < POR_DIA + 1; k++) codigos.push((await s.pede('POST', 'relatos', { biscoito: b, corpo: { ...RELATO, hora: 5 + k } })).codigo);
+  for (let k = 0; k < POR_DIA + 1; k++) codigos.push((await s.pede('POST', 'relatos', { biscoito: b, corpo: { ...RELATO, data: "2026-12-22", hora: 5 + k } })).codigo);
   assert.deepEqual([codigos.filter(c => c === 201).length, codigos.at(-1)], [POR_DIA, 429]);
   assert.equal((await s.pede('POST', 'relatos', { biscoito: b, corpo: { ...RELATO, praia: 'ubu' }, agora: AGORA + 25 * 36e5 })).codigo, 201);
 });
@@ -137,4 +137,21 @@ test('avatar fica na conta e no relato até a pessoa tirar', async () => {
   assert.equal((await s.pede('GET', 'relatos')).relatos[0].avatar, 'mar-9');
   assert.equal((await salva(null)).eu.avatar, undefined);
   assert.equal((await s.pede('GET', 'relatos')).relatos[0].avatar, undefined);
+});
+
+test('sessão privada aparece só no diário, sem valeu ou acesso de outra conta',async()=>{
+  const s=site(), outro=await s.entra('1','Dono'), biscoito=await s.entra('2','Ana');
+  assert.equal((await s.pede('POST','relatos',{biscoito,corpo:{...RELATO,hora:18}})).codigo,400);
+  assert.equal((await s.pede('POST','relatos',{biscoito,corpo:{...RELATO,privado:true}})).codigo,201);
+  const {sessoes}=await s.pede('GET','diario',{biscoito});
+  assert.equal(sessoes[0].texto,RELATO.texto);
+  assert.equal((await s.pede('GET','diario')).codigo,401);
+  assert.deepEqual((await s.pede('GET','diario',{biscoito:outro})).sessoes,[]);
+  assert.deepEqual((await s.pede('GET','relatos',{biscoito:outro})).relatos,[]);
+  assert.equal((await s.pede('POST','relatos/'+sessoes[0].id+'/valeu',{biscoito:outro})).codigo,404);
+  assert.equal((await s.pede('DELETE','relatos/'+sessoes[0].id,{biscoito:outro})).codigo,403);
+  assert.equal((await s.pede('DELETE','relatos/'+sessoes[0].id,{biscoito})).codigo,200);
+  assert.deepEqual((await s.pede('GET','diario',{biscoito})).sessoes,[]);
+  assert.equal((await s.pede('GET','avisos')).codigo,401);
+  assert.equal((await s.pede('POST','avisos',{biscoito,corpo:{acao:'salvar',destino:'lixo'}})).codigo,400);
 });

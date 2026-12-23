@@ -1,4 +1,5 @@
 // As rotas de /api. Tudo que chega do navegador é conferido aqui antes de ir pro livro.
+import { valida } from './push.js';
 import { confereGoogle } from './google.js';
 import { PRAZO, Recusa } from './livro.js';
 
@@ -73,7 +74,8 @@ function confereRelato(d, praias, agora) {
   if (!TAMANHOS.includes(d.tamanho) || !AGUAS.includes(d.agua)) throw new Recusa('Escolha o tamanho e a água.');
   if (!numero(d.nota, 0, 10)) throw new Recusa('A nota vai de 0 a 10.');
   const v = d.previsto, ok = v && numero(v.nota, 0, 10) && numero(v.hb, 0, 15) && numero(v.tp, 0, 30) && numero(v.dir, 0, 360) && numero(v.kmh, 0, 300) && numero(v.vdir, 0, 360);
-  return { praia: d.praia, data: d.data, hora: d.hora, tamanho: d.tamanho, agua: d.agua, nota: Math.round(d.nota * 2) / 2, texto: limpo(d.texto, 280), previsto: ok ? { nota: v.nota, hb: v.hb, tp: v.tp, dir: v.dir, kmh: v.kmh, vdir: v.vdir } : null };
+  if (Date.parse(d.data+'T'+String(d.hora).padStart(2,'0')+':00:00-03:00') > agora) throw new Recusa('Escolha uma hora que já passou.');
+  return { privado: d.privado === true, praia: d.praia, data: d.data, hora: d.hora, tamanho: d.tamanho, agua: d.agua, nota: Math.round(d.nota * 2) / 2, texto: limpo(d.texto, 280), previsto: ok ? { nota: v.nota, hb: v.hb, tp: v.tp, dir: v.dir, kmh: v.kmh, vdir: v.vdir } : null };
 }
 
 // livro: o Durable Object (ou o Livro direto, nos testes). praias: Set de ids.
@@ -95,6 +97,19 @@ export async function atende(pedido, { livro, praias, cliente, admin, agora = Da
     const lista = v => Array.isArray(v) ? [...new Set(v.filter(x => praias.has(x)))].slice(0, 40) : [];
     const precisa = () => { if (!eu) throw new Recusa('Entre com o Google primeiro.', 401); return eu; };
 
+    if (rota === 'diario' && metodo === 'GET') return json({sessoes:await livro.diario(precisa().id)});
+    if (rota === 'acerto' && metodo === 'GET') return json(await livro.acerto());
+    if (rota === 'avisos' && metodo === 'GET') { precisa(); return json({chave:await livro.publica()}); }
+    if (rota === 'avisos' && metodo === 'POST') {
+      const id=precisa().id, d=await corpo(pedido,6000);
+      if (!['ler','salvar','teste','tirar'].includes(d.acao) || typeof d.destino!=='string' || !d.destino || d.destino.length>2400)
+        throw new Recusa('Confira o aparelho.');
+      if (d.acao==='salvar') {
+        if (!await valida(d.inscricao) || d.destino!==d.inscricao.endpoint) throw new Recusa('Inscrição inválida.');
+        if (!numero(d.nota,0,10) || !(d.picos=lista(d.picos)).length) throw new Recusa('Confira a nota e os picos.');
+      }
+      return json(await livro.ajuste(id,d.acao,d));
+    }
     if (rota === 'eu' && metodo === 'GET') return json({ google: cliente || '', eu: eus(eu) });
     if (rota === 'relatos' && metodo === 'GET') return json({ relatos: await livro.relatos(eu) });
     if (rota === 'entrar' && metodo === 'POST') {

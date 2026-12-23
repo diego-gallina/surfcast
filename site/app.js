@@ -1,7 +1,7 @@
 import { Mar } from './mar.js';
 let Mapa, temMapa;
 import { $, ROTULOS, angulo, botao, calmo, classe, corpo, el, guarda, horario, icone, lembra, maiuscula, n1, poe, rapido, relogio, rotulo, rumo, seta, sv, tamanho } from './pecas.js';
-import { ligaConta } from './conta.js?v=neon1';
+import { ligaConta } from './conta.js?v=mar3';
 
 const LADO = { calmo: 'quase parado', terral: 'terral, alisa a onda', 'terral de lado': 'terral meio de lado', lateral: 'de lado', 'maral de lado': 'maral meio de lado', maral: 'maral, bagunça a onda' };
 const FAIXA_VENTO = { calmo: 'calmo', terral: 'terral', 'terral de lado': 'terral', lateral: 'de lado', 'maral de lado': 'maral', maral: 'maral' };
@@ -65,7 +65,19 @@ function pinos() {
 
 // ---- topo
 
+function sugere() {
+  const tipo = $('tipo-onda').value, alvo = $('sugere');
+  if (tipo === 'todas') return poe(alvo);
+  const bate = h => Number.isFinite(h) && h >= .3 && (tipo === 'leve' ? h < 1.1 : tipo === 'media' ? h >= 1.1 && h < 1.65 : h >= 1.65);
+  const opcoes = P.praias.filter(p => regiao(p.regiao).uf === regiao().uf && bate(p.dias[estado.dia]?.hb));
+  const p = opcoes.sort((a,b) => b.dias[estado.dia].nota - a.dias[estado.dia].nota)[0];
+  if (!p) return poe(alvo, 'Nenhuma janela principal desse tamanho por aqui.');
+  const j = p.dias[estado.dia];
+  poe(alvo, botao({class:'simples'}, () => { muda({praia:p.id,hora:j.pico}); mapa?.voa(daRegiao()); sobe(); },
+    p.nome+' · '+quando(estado.dia).toLowerCase()+', '+rapido(j)+' · '+tamanho(j.hb)+' · '+n1(j.nota)+'/10'));
+}
 function escolhas() {
+  sugere();
   const sp = regiao().uf === 'SP', grupo = $('grupo');
   grupo.href = sp ? grupo.dataset.sp : grupo.dataset.es;
   grupo.textContent = sp ? 'Entrar no grupo · Santos e Baixada' : 'Entrar no grupo · Espírito Santo';
@@ -383,6 +395,11 @@ async function começa() {
   P.hoje = Math.max(0, P.dias.findIndex(D => D.data === a.data)); estado.dia = P.hoje;
   const j = (pedida || acha(lembra('praia')) || acha(P.regioes.find(g => g.id === inicial).dias[P.hoje].melhor))?.dias[P.hoje];
   if (j && a.data === P.dias[P.hoje].data && a.hora > j.fim && P.dias[P.hoje + 1]) estado.dia = P.hoje + 1; // a janela de hoje já passou
+  const pedido = P.dias.findIndex(d=>d.data===new URLSearchParams(location.search).get('dia'));
+  if (pedido >= P.hoje) estado.dia = pedido;
+  const tipo = $('tipo-onda');
+  tipo.value = lembra('tipo-onda') || 'todas';
+  tipo.onchange = () => { guarda('tipo-onda',tipo.value); sugere(); };
   legenda(); avisos();
   $('hora').oninput = e => muda({ hora: +e.target.value });
   $('antes').onclick = () => muda({ hora: Math.max(PRIMEIRA, estado.hora - 1) });
@@ -395,7 +412,7 @@ async function começa() {
   // A leitura da praia não espera pelos arquivos de mapa no 4G.
   let e;
   try {
-    const [mod, ...dados] = await Promise.all([import('./mapa.js?v=neon1'),
+    const [mod, ...dados] = await Promise.all([import('./mapa.js?v=mar3'),
       ...['costa', 'longe', 'regioes'].map(n => pega(`dados/mapa/${n}.json`)),
       P.largo ? pega('dados/mapa/largo.json').catch(() => null) : null]);
     ({ Mapa, temMapa } = mod); e = dados;

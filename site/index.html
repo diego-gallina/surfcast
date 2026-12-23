@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Previsão de surf praia a praia no Espírito Santo, de Itaúnas a Presidente Kennedy, e na Baixada Santista. Onde cair, a que horas e por quê, com mapa, câmera ao vivo e relato de quem caiu. Atualiza todo dia.">
 <meta name="theme-color" content="#ffffff">
-<script src="tema.js?v=neon1"></script>
+<script src="tema.js?v=mar3"></script>
 <meta property="og:type" content="website">
 <meta property="og:title" content="Dá Pra Cair: onde tem onda hoje">
 <meta property="og:description" content="Previsão praia a praia no Espírito Santo e na Baixada Santista. Atualiza todo dia.">
@@ -21,7 +21,7 @@
 <link rel="preload" href="fontes/caprasimo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="dados/previsao.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-<link rel="stylesheet" href="estilo.css?v=neon1">
+<link rel="stylesheet" href="estilo.css?v=mar3">
 </head>
 <body>
 <header class="barra">
@@ -56,9 +56,22 @@
   </div>
 </section>
 
-<a id="grupo" class="simples" data-es="https://chat.whatsapp.com/HBJ3FXpqdl0FyvDqAH5SrN" data-sp="https://chat.whatsapp.com/JYAX9jkhYJM0zhrAxce7ev" aria-describedby="aviso-grupo" target="_blank" rel="noopener noreferrer">Entrar no grupo</a>
+<div class="atalhos-mar">
+  <button type="button" class="botao" id="avisar" hidden>Avisos do mar</button>
+  <button type="button" class="simples" id="diario" hidden>Meu diário</button>
+  <a id="grupo"  class="simples" data-es="https://chat.whatsapp.com/HBJ3FXpqdl0FyvDqAH5SrN" data-sp="https://chat.whatsapp.com/JYAX9jkhYJM0zhrAxce7ev" aria-describedby="aviso-grupo" target="_blank" rel="noopener noreferrer">Entrar no grupo</a>
+</div>
 <p id="aviso-grupo">WhatsApp · Quem tá no grupo vê seu número. Entrada com aprovação.</p>
-<div class="destaque" id="destaque"></div>
+<div class="meu-mar">
+  <label>Meu tipo de onda <select id="tipo-onda">
+    <option value="todas">Qualquer tamanho</option>
+    <option value="leve">Até a cintura</option>
+    <option value="media">Peito a ombro</option>
+    <option value="grande">Cabeça ou mais</option>
+  </select></label>
+  <div id="sugere"></div>
+</div>
+<div class="destaque"  id="destaque"></div>
 
 <section class="faixa curta" id="minhas" aria-labelledby="t-minhas" hidden>
   <h2 id="t-minhas">Minhas praias</h2>
@@ -113,6 +126,7 @@
   <h2 id="t-comunidade">Quem caiu conta</h2>
   <p class="ajuda" id="ajuda-comunidade"></p>
   <p><button type="button" class="botao" id="contar">Contar como tava o mar</button></p>
+  <p id="acerto" class="ajuda"></p>
   <div id="relatos"></div>
 </section>
 
@@ -140,6 +154,6 @@
   <p>Feito pra surfe. Não use pra navegar, e olhe o mar antes de entrar. <a href="privacidade.html">Privacidade</a>.</p>
 </footer>
 <dialog id="caixa"></dialog>
-<script type="module" src="app.js?v=neon1"></script>
+<script type="module" src="app.js?v=mar3"></script>
 </body>
 </html>
