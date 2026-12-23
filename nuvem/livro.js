@@ -23,6 +23,8 @@ export class Livro {
       'CREATE TABLE IF NOT EXISTS avatares (pessoa TEXT PRIMARY KEY, chave TEXT NOT NULL, foto TEXT)',
       'CREATE INDEX IF NOT EXISTS por_avatar ON avatares (chave)',
       'CREATE INDEX IF NOT EXISTS por_pessoa ON relatos (pessoa, criado)',
+      'CREATE INDEX IF NOT EXISTS por_mes ON relatos (pessoa, data, hora)',
+      'CREATE INDEX IF NOT EXISTS por_data ON relatos (data, praia, hora)',
     ]) sql.exec(c);
   }
   todos(q, ...v) { return this.sql.exec(q, ...v).toArray(); }
@@ -68,24 +70,36 @@ export class Livro {
     this.sql.exec('INSERT INTO relatos (pessoa, praia, data, hora, tamanho, agua, nota, texto, previsto, criado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', id, r.praia, r.data, r.hora, r.tamanho, r.agua, r.nota, r.texto, r.previsto ? JSON.stringify(r.previsto) : null, agora);
     if (r.privado) this.sql.exec('INSERT INTO privados SELECT id FROM relatos WHERE pessoa=? AND praia=? AND data=? AND hora=?',id,r.praia,r.data,r.hora);
   }
-  diario(id) {
-    return this.todos(`SELECT r.id,praia,data,hora,tamanho,agua,texto,privados.relato IS NOT NULL AS privado
-      FROM relatos r LEFT JOIN privados ON privados.relato=r.id WHERE pessoa=? ORDER BY data DESC,hora DESC LIMIT 100`,id);
+  diario(id, mes) {
+    // A retrospectiva lê o mês inteiro, mesmo pra quem já passou de 100 sessões.
+    const consulta = `SELECT r.id,praia,data,hora,tamanho,agua,texto,privados.relato IS NOT NULL AS privado
+      FROM relatos r LEFT JOIN privados ON privados.relato=r.id WHERE pessoa=?`;
+    const ordem = ' ORDER BY data DESC,hora DESC,r.id DESC';
+    if (!mes) return this.todos(consulta + ordem + ' LIMIT 100', id);
+    const meses = this.todos('SELECT DISTINCT substr(data,1,7) AS mes FROM relatos WHERE pessoa=? ORDER BY mes DESC', id).map(r => r.mes);
+    const primeiro = mes+'-01';
+    const sessoes = this.todos(consulta + " AND data>=? AND data<date(?,'+1 month')" + ordem, id, primeiro, primeiro);
+    return { meses, sessoes };
   }
-  acerto() {
-    // Uma leitura por pessoa, praia e dia. Só entra a previsão salva na véspera.
-    const praias = {};
-    for (const r of this.todos(`SELECT * FROM (
-      SELECT r.praia,r.tamanho,v.hb,ROW_NUMBER() OVER(PARTITION BY r.pessoa,r.praia,r.data ORDER BY r.id DESC) AS pos
-      FROM relatos r JOIN vespera v USING(praia,data,hora)
-      WHERE r.data >= date('now','-90 days') AND r.id NOT IN (SELECT relato FROM privados)
-      AND (SELECT COUNT(*) FROM denuncias WHERE relato=r.id)<3) WHERE pos=1`)) {
-      const faixa = [.3,.5,.75,1.1,1.45,1.65,2,Infinity].findIndex(x=>r.hb<x);
-      const p = praias[r.praia] ||= {n:0,iguais:0};
-      p.n++;
-      if (['Lisa','Canela','Joelho','Cintura','Peito','Ombro','Cabeça','Acima da cabeça'][faixa]===r.tamanho) p.iguais++;
-    }
-    return praias;
+  acerto(agora = Date.now()) {
+    // Hoje e os 89 dias anteriores em Brasília. Uma observação por pessoa, praia e dia.
+    // Compara a categoria declarada com a série guardada no servidor, sem usar o previsto do cliente.
+    const hoje = new Date(agora - 3*36e5).toISOString().slice(0,10);
+    const inicio = new Date(agora - 3*36e5 - 89*DIA).toISOString().slice(0,10);
+    const linhas = this.todos(`SELECT praia, COUNT(*) AS n, COUNT(DISTINCT data) AS dias,
+        SUM(observada=prevista) AS iguais, SUM(observada>prevista) AS acima, SUM(observada<prevista) AS abaixo
+      FROM (
+        SELECT r.praia,r.data,
+          CASE r.tamanho WHEN 'Lisa' THEN 0 WHEN 'Canela' THEN 1 WHEN 'Joelho' THEN 2 WHEN 'Cintura' THEN 3
+            WHEN 'Peito' THEN 4 WHEN 'Ombro' THEN 5 WHEN 'Cabeça' THEN 6 WHEN 'Acima da cabeça' THEN 7 END AS observada,
+          CASE WHEN hb<0.3 THEN 0 WHEN hb<0.5 THEN 1 WHEN hb<0.75 THEN 2 WHEN hb<1.1 THEN 3
+            WHEN hb<1.45 THEN 4 WHEN hb<1.65 THEN 5 WHEN hb<2 THEN 6 ELSE 7 END AS prevista,
+          ROW_NUMBER() OVER(PARTITION BY r.pessoa,r.praia,r.data ORDER BY r.id DESC) AS pos
+        FROM relatos r JOIN vespera v USING(praia,data,hora)
+        WHERE r.data BETWEEN ? AND ? AND v.hb IS NOT NULL AND r.id NOT IN (SELECT relato FROM privados)
+        AND (SELECT COUNT(*) FROM denuncias WHERE relato=r.id)<?)
+      WHERE pos=1 AND observada IS NOT NULL GROUP BY praia`, inicio, hoje, SOME);
+    return Object.fromEntries(linhas.map(({ praia, ...medidas }) => [praia, medidas]));
   }
   // o que todo mundo vê: sem id de ninguém. `eu` só diz o que é da própria pessoa.
   relatos(eu, limite = 60) {

@@ -1,7 +1,8 @@
+import { consulta, datas, mudanca, sugira } from './escolha.js?v=mar11';
 import { Mar } from './mar.js';
 let Mapa, temMapa;
 import { $, ROTULOS, angulo, botao, calmo, classe, corpo, el, guarda, horario, icone, lembra, maiuscula, n1, poe, rapido, relogio, rotulo, rumo, seta, sv, tamanho } from './pecas.js';
-import { ligaConta } from './conta.js?v=mar10';
+import { ligaConta } from './conta.js?v=mar11';
 
 const LADO = { calmo: 'quase parado', terral: 'terral, alisa a onda', 'terral de lado': 'terral meio de lado', lateral: 'de lado', 'maral de lado': 'maral meio de lado', maral: 'maral, bagunça a onda' };
 const FAIXA_VENTO = { calmo: 'calmo', terral: 'terral', 'terral de lado': 'terral', lateral: 'de lado', 'maral de lado': 'maral', maral: 'maral' };
@@ -65,17 +66,59 @@ function pinos() {
 
 // ---- topo
 
-function sugere() {
-  const tipo = $('tipo-onda').value, alvo = $('sugere');
-  if (tipo === 'todas') return poe(alvo);
-  const bate = h => Number.isFinite(h) && h >= .3 && (tipo === 'leve' ? h < 1.1 : tipo === 'media' ? h >= 1.1 && h < 1.65 : h >= 1.65);
-  const opcoes = P.praias.filter(p => regiao(p.regiao).uf === regiao().uf && bate(p.dias[estado.dia]?.hb));
-  const p = opcoes.sort((a,b) => b.dias[estado.dia].nota - a.dias[estado.dia].nota)[0];
-  if (!p) return poe(alvo, 'Nenhuma janela principal desse tamanho por aqui.');
-  const j = p.dias[estado.dia];
-  poe(alvo, botao({class:'simples'}, () => { muda({praia:p.id,hora:j.pico}); mapa?.voa(daRegiao()); sobe(); },
-    p.nome+' · '+quando(estado.dia).toLowerCase()+', '+rapido(j)+' · '+tamanho(j.hb)+' · '+n1(j.nota)+'/10'));
+const filtros = ['tipo-onda', 'nivel', 'prancha', 'onde'];
+function preparaFiltros() {
+  for (const id of filtros) {
+    const campo = $(id), salvo = lembra(id);
+    if (salvo && [...campo.options].some(o => o.value === salvo)) campo.value = salvo;
+    campo.onchange = () => { guarda(id, campo.value); sugere(); };
+  }
+  $('limpa-perfil').onclick = () => {
+    for (const id of filtros) { $(id).selectedIndex = 0; guarda(id, $(id).value); }
+    sugere();
+  };
 }
+
+function sugere() {
+  if (!estado.regiao) return;
+  const [tipo, nivel, prancha, onde] = filtros.map(id => $(id).value);
+  const dicas = {
+    inicio:'Até a cintura e vento até 15 km/h.', meio:'Até o ombro.', avancado:'Sem limite de tamanho.'
+  };
+  const porte = { long:'até a cintura', fun:'do joelho ao peito', curta:'da cintura pra cima' };
+  $('onde').options[0].textContent = regiao().uf === 'SP' ? 'Baixada' : 'Todo o ES';
+  $('criterios').textContent = [dicas[nivel], porte[prancha] && 'Com notas próximas, sua prancha dá preferência a ondas '+porte[prancha]+'.',
+    onde === 'minhas' && 'Só as guardadas daqui.', 'Filtros salvos neste navegador. Confira o mar antes de entrar.'].filter(Boolean).join(' ');
+  const ativo = filtros.some(id => $(id).selectedIndex > 0);
+  $('preferencias').querySelector('summary').textContent = ativo ? 'Ajustar meus filtros' : 'Ajustar pro meu surfe';
+  const alvo = $('sugere');
+  if (!ativo) return poe(alvo);
+  const r = sugira(P, estado.dia, regiao(), {tipo, nivel, prancha, onde}, conta.favoritas(), agoraLa().hora);
+  if (r.aviso) return poe(alvo, r.aviso);
+  poe(alvo, botao({class:'simples'}, () => { muda({praia:r.p.id,hora:r.h}); mapa?.voa(daRegiao()); sobe(); },
+    r.p.nome+' · '+quando(estado.dia).toLowerCase()+', '+r.h+'h · '+tamanho(r.hb)+' · '+r.vento+' km/h · '+n1(r.nota)+'/10'));
+}
+
+const vistas = new Map();
+function comparaJanela() {
+  const p = praia(), data = P.dias[estado.dia].data, alvo = $('mudanca');
+  const chave = 'janela-'+p.id+'-'+data;
+  const agora = consulta(p.id, data, P.gerado_em, p.dias[estado.dia]);
+  if (!agora) { alvo.hidden = true; return; }
+  if (vistas.get(chave)?.gerado !== agora.gerado) {
+    let anteriores = [];
+    try { anteriores = JSON.parse(lembra('janelas') || '[]').filter(x => x?.data >= P.dias[P.hoje].data); } catch { /* sem histórico */ }
+    const anterior = anteriores.find(x => x.praia === p.id && x.data === data);
+    vistas.set(chave, { gerado:agora.gerado, texto:mudanca(anterior, agora) });
+    if (!anterior || !(Date.parse(anterior.gerado) >= Date.parse(agora.gerado))) {
+      guarda('janelas', JSON.stringify([agora, ...anteriores.filter(x => x !== anterior)].slice(0,60)));
+    }
+  }
+  const texto = vistas.get(chave).texto;
+  alvo.hidden = !texto;
+  alvo.textContent = texto ? 'Desde a última consulta · '+texto : '';
+}
+
 function escolhas() {
   sugere();
   const sp = regiao().uf === 'SP', grupo = $('grupo');
@@ -175,6 +218,7 @@ function cabeca() {
 }
 async function manda(ev) {
   const b = ev.currentTarget, u = new URL(location.href); u.hash = estado.praia;
+  u.searchParams.set('dia', P.dias[estado.dia].data);
   const dados = { title: 'Dá Pra Cair', text: [$('manchete').textContent, $('agora').textContent].join('\n'), url: u.href };
   try { if (navigator.share) await navigator.share(dados); else { await navigator.clipboard.writeText(`${dados.text}\n${dados.url}`); b.lastChild.textContent = 'Link copiado'; setTimeout(() => { if (b.isConnected) b.lastChild.textContent = b.closest('#atalhos') ? 'Mandar' : 'Mandar pra galera'; }, 1800); } } catch { /* a pessoa desistiu */ }
 }
@@ -336,7 +380,7 @@ function detalhes() {
 
 // ---- estado
 
-function muda(novo) {
+function muda(novo, recalcula = false) {
   const antes = { ...estado }; Object.assign(estado, novo.praia ? { ...novo, regiao: acha(novo.praia).regiao } : novo);
   if (estado.hora == null) estado.hora = antes.hora;
   const outraRegiao = antes.regiao !== estado.regiao, outroDia = antes.dia !== estado.dia;
@@ -345,9 +389,10 @@ function muda(novo) {
   if (outraPraia && novo.hora == null) estado.hora = praia().dias[estado.dia]?.pico ?? estado.hora;
   if (outraPraia && antes.praia) { try { history.replaceState(null, '', `#${estado.praia}`); } catch { /* dentro de um quadro isolado o endereço não muda */ } guarda('praia', estado.praia); }
   ondula(); pinos();
-  if (outraRegiao || outroDia) { escolhas(); minhas(); }
+  if (outraRegiao || outroDia || recalcula) { escolhas(); minhas(); }
+  if (outraPraia || outroDia || recalcula) comparaJanela();
   if (outraRegiao) cameras();
-  if (outraPraia || outroDia) { semana(); grafico(); camera(); } else grafico.mira?.();
+  if (outraPraia || outroDia || recalcula) { semana(); grafico(); camera(); } else grafico.mira?.();
   fala(); bussola(); leitura(); detalhes(); cabeca(); tabela();
   if (outraPraia) { abrePraia(estado.praia); conta.praia(estado.praia); } else perto();
 }
@@ -356,7 +401,79 @@ function avisos() {
   const g = new Date(P.gerado_em), horas = (Date.now() - g) / 36e5, f = o => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', ...o }).format(g);
   $('quando').textContent = `Previsão calculada em ${f({ day: 'numeric', month: 'long' })}, às ${f({ hour: '2-digit', minute: '2-digit' }).replace(':', 'h')}.${P.vento.velho || P.ondas.velho ? ' Uma das fontes não respondeu nesta rodada, e parte dos dados é da busca anterior.' : ''}`;
   $('fonte-vento').textContent = P.vento.fonte;
-  if (horas > 40) document.querySelector('main').prepend(el('p', { class: 'erro' }, `Atenção: a última atualização foi há ${Math.floor(horas / 24)} ${horas < 48 ? 'dia' : 'dias'}. Os números podem estar velhos.`));
+  const velho = horas >= 24 || P.vento.velho || P.ondas.velho;
+  const aviso = $('frescor');
+  aviso.hidden = !velho;
+  aviso.textContent = velho ? $('quando').textContent + ' Confira as condições no pico.' : '';
+}
+
+function semHoje() {
+  document.querySelector('main').hidden = true;
+  const aviso = $('frescor');
+  aviso.hidden = false;
+  poe(aviso, 'Sem previsão pra hoje. ', botao({class:'simples'}, () => location.reload(), 'Tentar de novo'));
+}
+
+const pega = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Error(u + ': ' + r.status); return r.json(); });
+function acompanha() {
+  let ultima = Date.now(), hora = agoraLa().hora, buscando = false;
+  const caixa = $('caixa');
+  function aplica(proxima, data) {
+    const selecao = datas(proxima.dias, data, P.dias[estado.dia].data);
+    if (!selecao) return semHoje();
+    if (proxima === P && P.hoje === selecao.hoje) return;
+    // Os componentes carregados guardam as referências das praias e dos pinos.
+    if (P.primeira !== proxima.primeira || P.ultima !== proxima.ultima ||
+        P.praias.length !== proxima.praias.length || P.praias.some((p,i) => p.id !== proxima.praias[i].id)) {
+      location.reload();
+      return;
+    }
+    if (proxima !== P) {
+      P.praias.forEach((p,i) => Object.assign(p, proxima.praias[i]));
+      P = { ...proxima, praias:P.praias };
+      mapa?.atualizaLargo(P.largo);
+      if (P.largo && mapa && !mapa.base.largo) {
+        pega('dados/mapa/largo.json').then(grade => {
+          mapa.atualizaLargo(P.largo, grade);
+          ondula();
+        }).catch(() => {}); // A previsão da praia segue disponível sem a grade.
+      }
+    }
+    P.hoje = selecao.hoje;
+    document.querySelector('main').hidden = false;
+    avisos();
+    muda({dia:selecao.dia}, true);
+  }
+  async function verifica() {
+    if (document.hidden || caixa.open || buscando) return;
+    const a = agoraLa(), virou = P.dias[P.hoje].data !== a.data;
+    if (hora !== a.hora) { hora = a.hora; if (!virou) sugere(); }
+    if (!virou && Date.now() - ultima < 5 * 60000) return;
+    if (virou) aplica(P, a.data);
+    buscando = true;
+    try {
+      const nova = await pega('dados/previsao.json');
+      if (caixa.open || document.hidden) { ultima = 0; return; }
+      const data = agoraLa().data;
+      if (Date.parse(nova.gerado_em) > Date.parse(P.gerado_em) && datas(nova.dias, data)) aplica(nova, data);
+      else if (datas(P.dias, data)) avisos();
+      ultima = Date.now();
+    } catch {
+      if (P.dias[P.hoje].data === a.data) {
+        $('frescor').hidden = false;
+        $('frescor').textContent = 'Não deu pra atualizar. ' + $('quando').textContent;
+      }
+    } finally { buscando = false; }
+  }
+  document.addEventListener('visibilitychange', verifica);
+  caixa.addEventListener('close', verifica);
+  addEventListener('pageshow', verifica);
+  addEventListener('online', () => { ultima = 0; verifica(); });
+  setInterval(() => {
+    if (document.hidden) return;
+    const a = agoraLa();
+    if (P.dias[P.hoje].data !== a.data || hora !== a.hora || Date.now() - ultima >= 15 * 60000) verifica();
+  }, 60000);
 }
 
 function tema() {
@@ -388,31 +505,31 @@ async function começa() {
   const tela = matchMedia('(min-width: 900px)');
   const ajusta = () => { document.querySelector('.direcao').open = tela.matches; };
   ajusta(); tela.addEventListener('change', ajusta);
-  const pega = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Error(`${u}: ${r.status}`); return r.json(); });
   P = await pega('dados/previsao.json');
   PRIMEIRA = P.primeira; ULTIMA = P.ultima; POR_DIA = ULTIMA - PRIMEIRA + 1; $('hora').min = PRIMEIRA; $('hora').max = ULTIMA;
   const a = agoraLa(), pedida = acha(location.hash.slice(1)), inicial = (pedida || acha(lembra('praia')))?.regiao || INICIAL;
-  P.hoje = Math.max(0, P.dias.findIndex(D => D.data === a.data)); estado.dia = P.hoje;
+  const selecao = datas(P.dias, a.data);
+  if (!selecao) return semHoje();
+  P.hoje = selecao.hoje; estado.dia = P.hoje;
   const j = (pedida || acha(lembra('praia')) || acha(P.regioes.find(g => g.id === inicial).dias[P.hoje].melhor))?.dias[P.hoje];
   if (j && a.data === P.dias[P.hoje].data && a.hora > j.fim && P.dias[P.hoje + 1]) estado.dia = P.hoje + 1; // a janela de hoje já passou
   const pedido = P.dias.findIndex(d=>d.data===new URLSearchParams(location.search).get('dia'));
   if (pedido >= P.hoje) estado.dia = pedido;
-  const tipo = $('tipo-onda');
-  tipo.value = lembra('tipo-onda') || 'todas';
-  tipo.onchange = () => { guarda('tipo-onda',tipo.value); sugere(); };
+  preparaFiltros();
   legenda(); avisos();
   $('hora').oninput = e => muda({ hora: +e.target.value });
   $('antes').onclick = () => muda({ hora: Math.max(PRIMEIRA, estado.hora - 1) });
   $('depois').onclick = () => muda({ hora: Math.min(ULTIMA, estado.hora + 1) });
   addEventListener('hashchange', () => { const p = acha(location.hash.slice(1)); if (p && p.id !== estado.praia) olhaNoMapa({ praia: p.id }); });
-  conta = ligaConta({ praias: P.praias, uf: id => id && acha(id) && regiao(acha(id).regiao).uf, agora: agoraLa, previsto, repo: REPO, aoMudar: () => { minhas(); if (estado.praia) cabeca(); } });
+  conta = ligaConta({ previsao: () => P, praias: P.praias, uf: id => id && acha(id) && regiao(acha(id).regiao).uf, agora: agoraLa, previsto, repo: REPO, aoMudar: () => { minhas(); if (estado.praia) { cabeca(); sugere(); } } });
   const salva = pedida || acha(lembra('praia'));
   muda(salva ? { praia: salva.id } : { regiao: inicial });
+  acompanha();
   let larg = $('grafico').clientWidth; new ResizeObserver(() => { const l = $('grafico').clientWidth; if (l !== larg) { larg = l; grafico(); perto(); } }).observe($('grafico'));
   // A leitura da praia não espera pelos arquivos de mapa no 4G.
   let e;
   try {
-    const [mod, ...dados] = await Promise.all([import('./mapa.js?v=mar10'),
+    const [mod, ...dados] = await Promise.all([import('./mapa.js?v=mar11'),
       ...['costa', 'longe', 'regioes'].map(n => pega(`dados/mapa/${n}.json`)),
       P.largo ? pega('dados/mapa/largo.json').catch(() => null) : null]);
     ({ Mapa, temMapa } = mod); e = dados;

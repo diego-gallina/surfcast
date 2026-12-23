@@ -92,7 +92,7 @@ Para uma praia fora do ES e da Baixada, acrescente antes a costa em `dados/litor
 
 ## Publicar
 
-Todo dia, por volta das 5h07 de Brasília, `.github/workflows/previsao.yml` calcula a previsão, grava no repositório e publica no GitHub Pages. O agendamento só vale no ramo principal. Pra rodar fora de hora: [Actions > Previsão diária](https://github.com/diego-gallina/surfcast/actions/workflows/previsao.yml) > **Run workflow**.
+As rodadas estão agendadas pras 4h, 10h e 16h de Brasília no ramo principal. O GitHub pode atrasar o início. O arquivo `.github/workflows/previsao.yml` gera os dados e os grava no repositório. A Cloudflare publica o site a partir do ramo. Pra rodar fora de hora, abra [Previsão diária](https://github.com/diego-gallina/surfcast/actions/workflows/previsao.yml) e escolha **Run workflow**.
 
 ### surf.dgo.fi, no Cloudflare
 
@@ -147,3 +147,13 @@ O código é próprio. Serviram de inspiração o mapa de ondas da [Windy](https
 A entrada é só pelo Google. No Brave, se a inscrição falhar, confira a permissão do site e procure “push” nas configurações de privacidade. Após ativar as mensagens push do Google, reinicie o navegador e tente de novo.
 
 Em Avisos do mar, o teste sai em 30 segundos. Feche o site e confira a central de notificações. O agendamento normal dispara às 18h de Brasília pra previsão de amanhã.
+
+Se o navegador recusar a inscrição, dá pra escolher avisos só com o site aberto. Uma aba suspensa pode atrasar o aviso até a volta, antes da meia-noite. O teste de tela não confirma entrega em segundo plano. Sair da conta desliga o modo local. Pra desligar uma inscrição completa, use **Desligar** antes de sair.
+
+### Meu surfe, diário e conferência
+
+Tamanho, nível, prancha e área ficam no aparelho. O nível filtra altura e, pra quem começa, vento. A prancha desempata opções com até meio ponto de diferença. A nota pública permanece a mesma. Os filtros são preferências, sem garantia de condições seguras.
+
+Ao ver de novo o mesmo pico e dia em outra rodada, o navegador aponta até duas mudanças relevantes na melhor janela. Os limiares são um ponto na nota, duas horas no pico, 30 cm na série ou 8 km/h no vento.
+
+O diário resume cada mês, incluindo sessões privadas só pra quem registrou. A comparação pública usa a previsão guardada na véspera e a faixa de tamanho observada na mesma praia, data e hora. Conta um relato público por pessoa, pico e dia nos últimos 90 dias, sem os ocultos pela moderação. Com 10 relatos, aparece o balanço e a quantidade de dias observados. Isso mede concordância de faixas, não erro em centímetros.

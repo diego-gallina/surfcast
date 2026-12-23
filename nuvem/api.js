@@ -69,7 +69,7 @@ async function corpo(pedido, limite = 8000) {
 function confereRelato(d, praias, agora) {
   const hoje = new Date(agora - 3 * 36e5).toISOString().slice(0, 10), limite = new Date(agora - 3 * 36e5 - 7 * DIA).toISOString().slice(0, 10);
   if (!praias.has(d.praia)) throw new Recusa('Não conheço essa praia.');
-  if (!/^\d{4}-\d\d-\d\d$/.test(d.data) || Number.isNaN(Date.parse(d.data)) || d.data > hoje || d.data < limite) throw new Recusa('O dia precisa ser de hoje ou da última semana.');
+  if (!/^\d{4}-\d\d-\d\d$/.test(d.data) || Number.isNaN(Date.parse(d.data)) || new Date(d.data).toISOString().slice(0,10) !== d.data || d.data > hoje || d.data < limite) throw new Recusa('O dia precisa ser de hoje ou da última semana.');
   if (!Number.isInteger(d.hora) || !numero(d.hora, 4, 20)) throw new Recusa('Confira a hora.');
   if (!TAMANHOS.includes(d.tamanho) || !AGUAS.includes(d.agua)) throw new Recusa('Escolha o tamanho e a água.');
   if (!numero(d.nota, 0, 10)) throw new Recusa('A nota vai de 0 a 10.');
@@ -98,8 +98,13 @@ export async function atende(pedido, { livro, praias, cliente, admin, agora = Da
     const lista = v => Array.isArray(v) ? [...new Set(v.filter(x => praias.has(x)))].slice(0, 40) : [];
     const precisa = () => { if (!eu) throw new Recusa('Entre na sua conta primeiro.', 401); return eu; };
 
-    if (rota === 'diario' && metodo === 'GET') return json({sessoes:await livro.diario(precisa().id)});
-    if (rota === 'acerto' && metodo === 'GET') return json(await livro.acerto());
+    if (rota === 'diario' && metodo === 'GET') {
+      const id = precisa().id, mes = url.searchParams.get('mes');
+      if (mes === null) return json({ sessoes: await livro.diario(id) });
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) throw new Recusa('Confira o mês.');
+      return json(await livro.diario(id, mes));
+    }
+    if (rota === 'acerto' && metodo === 'GET') return json(await livro.acerto(agora));
     if (rota === 'avisos' && metodo === 'GET') { precisa(); return json({chave:await livro.publica()}); }
     if (rota === 'avisos' && metodo === 'POST') {
       const id=precisa().id, d=await corpo(pedido,6000);

@@ -12,13 +12,16 @@ export function escolhe(r, ids, nota) {
     .sort((a,b) => b.j.nota-a.j.nota);
   if (!opcoes.length) return null;
   const {id,nome,j} = opcoes[0];
-  return {id,data:r.data,titulo:nome+' amanhã · '+j.nota.toFixed(1).replace('.',',')+'/10',
+  const dia = r.data.slice(8)+'/'+r.data.slice(5,7);
+  return {id,data:r.data,titulo:nome+' · '+dia+' · '+j.nota.toFixed(1).replace('.',',')+'/10',
     texto:(j.ini===j.fim ? j.ini+'h' : j.ini+'h às '+j.fim+'h')+' · '+j.hb.toFixed(1).replace('.',',')+' m · '+j.vento+
     (opcoes.length>1 ? ' · +'+(opcoes.length-1)+' no app' : '')};
 }
 export class Mare {
   constructor(l, storage) {
     this.l=l; this.storage=storage;
+    // Uma única previsão compartilhada permite refazer o aviso após editar os picos.
+    l.sql.exec('CREATE TABLE IF NOT EXISTS rodada_avisos (id INTEGER PRIMARY KEY, dados TEXT NOT NULL)');
   }
   async chaves() {
     const l=this.l;
@@ -50,14 +53,29 @@ export class Mare {
     }
     if (!a && l.um('SELECT COUNT(*) AS n FROM avisos WHERE pessoa=?',id).n>=5) throw new Recusa('Já tem cinco aparelhos com avisos.');
     if (!a && l.um('SELECT 1 AS existe FROM avisos WHERE destino=?',dest)) throw new Recusa('Desligue os avisos da outra conta neste navegador.');
+    let fila=a?.fila ?? null;
+    const mesmosPicos=a && JSON.stringify(JSON.parse(a.picos).sort())===JSON.stringify([...d.picos].sort());
+    if (a && (!mesmosPicos || a.nota!==d.nota)) {
+      const r=JSON.parse(l.um('SELECT dados FROM rodada_avisos WHERE id=1')?.dados ?? 'null');
+      const vigente=r && r.data!==a.enviado && Date.now()<Date.parse(r.data+'T03:00:00Z');
+      const msg=vigente && escolhe(r,d.picos,d.nota);
+      fila=msg ? JSON.stringify(msg) : null;
+    }
     l.sql.exec(`INSERT INTO avisos(destino,pessoa,inscricao,picos,nota) VALUES(?,?,?,?,?)
-      ON CONFLICT(destino) DO UPDATE SET picos=excluded.picos,nota=excluded.nota,inscricao=excluded.inscricao,fila=NULL`,
-      dest,id,JSON.stringify(d.inscricao),JSON.stringify(d.picos),d.nota);
+      ON CONFLICT(destino) DO UPDATE SET picos=excluded.picos,nota=excluded.nota,inscricao=excluded.inscricao,
+        fila=?,tentativas=?`,
+      dest,id,JSON.stringify(d.inscricao),JSON.stringify(d.picos),d.nota,fila,fila===a?.fila ? a.tentativas : 0);
+    if (fila && fila!==a.fila) {
+      const quando=Date.now()+1000, alarme=await this.storage.getAlarm();
+      if (!alarme || alarme>quando) await this.storage.setAlarm(quando);
+    }
     return {ok:true};
   }
   async prepara(r) {
     const l=this.l;
     this.storage.transactionSync(()=>{
+      const dados={data:r.data,praias:r.praias.map(({id,nome,j})=>({id,nome,j}))};
+      l.sql.exec('INSERT OR REPLACE INTO rodada_avisos VALUES(1,?)',JSON.stringify(dados));
       for (const p of r.praias) p.ondas.forEach((h,i)=>{
         if (Number.isFinite(h)) l.sql.exec('INSERT OR IGNORE INTO vespera VALUES(?,?,?,?)',r.data,p.id,5+i,h);
       });
@@ -84,13 +102,17 @@ export class Mare {
     if (!itens.length) return;
     await this.storage.setAlarm(Math.min(proximo || Infinity,Date.now()+60000));
     await Promise.all(itens.map(async a=>{
+      if (!l.um('SELECT 1 FROM avisos WHERE destino=? AND fila=?',a.destino,a.fila)) return;
       const msg=JSON.parse(a.fila);
       if (Date.now()>=Date.parse(msg.data+'T03:00:00Z')) {
         l.sql.exec('UPDATE avisos SET fila=NULL WHERE destino=? AND fila=?',a.destino,a.fila); return;
       }
       const status=await envia(chaves,JSON.parse(a.inscricao),msg).catch(()=>0);
       if (status===404 || status===410) l.sql.exec('DELETE FROM avisos WHERE destino=? AND fila=?',a.destino,a.fila);
-      else if (status>=200 && status<300) l.sql.exec('UPDATE avisos SET enviado=?,fila=NULL WHERE destino=? AND fila=?',msg.data,a.destino,a.fila);
+      // Se a regra mudou durante o envio, ainda conta como o único aviso dessa data.
+      else if (status>=200 && status<300) l.sql.exec(
+        "UPDATE avisos SET enviado=?,fila=NULL WHERE destino=? AND pessoa=? AND (fila IS NULL OR json_extract(fila,'$.data')=?)",
+        msg.data,a.destino,a.pessoa,msg.data);
       else l.sql.exec('UPDATE avisos SET tentativas=tentativas+1 WHERE destino=? AND fila=?',a.destino,a.fila);
     }));
     if (l.um('SELECT 1 FROM avisos WHERE fila IS NOT NULL AND tentativas=0')) await this.storage.setAlarm(Date.now()+1500);

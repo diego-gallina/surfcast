@@ -20,6 +20,65 @@ test('aviso só dos picos escolhidos, nota inclusiva e uma sugestão por dia',()
   assert.equal(rodada(p,Date.parse('2026-12-23T21:00:00Z')),null);
 });
 
+test('aviso tem data e expira à meia-noite de Brasília, teste dura 90 s',async t=>{
+  const dest=createECDH('prime256v1');
+  const s={endpoint:'https://fcm.googleapis.com/fcm/send/exemplo',keys:{p256dh:dest.generateKeys().toString('base64url'),auth:randomBytes(16).toString('base64url')}};
+  const chaves=await gera(), msg=escolhe(r,['ule'],6);
+  assert.equal(msg.titulo,'ule · 24/12 · 6,0/10');
+  let agora=Date.parse('2026-12-23T21:00:00Z');
+  t.mock.method(Date,'now',()=>agora);
+  const ttl=async aviso=>{
+    let segundos;
+    await envia(chaves,s,aviso,async(url,op)=>{
+      segundos=op.headers.TTL;
+      return new Response(null,{status:201});
+    });
+    return segundos;
+  };
+  assert.equal(await ttl(msg),'21600');
+  agora=Date.parse('2026-12-24T02:59:30Z');
+  assert.equal(await ttl(msg),'30');
+  assert.equal(await ttl({teste:true}),'90');
+  agora+=30000;
+  assert.equal(await ttl(msg),'0');
+});
+
+test('salvar preserva avisos pendentes e alterações recalculam sem repetir o dia',async t=>{
+  let agora=Date.parse('2026-12-23T21:00:00Z'), alarme=null;
+  t.mock.method(Date,'now',()=>agora);
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  const livro=new Livro({exec(q,...v){const a=db.prepare(q).all(...v);return {toArray:()=>a}}});
+  const m=new Mare(livro,{transactionSync:f=>f(),getAlarm:async()=>alarme,setAlarm:async hora=>{alarme=hora}});
+  const salvar=(picos,nota=6)=>m.ajuste('1','salvar',{destino:'a',inscricao:{},picos,nota});
+  const ler=()=>livro.um('SELECT fila,tentativas FROM avisos');
+  await salvar(['ule','tombo']);
+  await m.prepara(r);
+  db.exec('UPDATE avisos SET tentativas=1');
+  const antes=ler();
+  assert.equal(JSON.parse(antes.fila).id,'tombo');
+  await salvar(['ule','tombo']);
+  assert.deepEqual(ler(),antes);
+  await salvar(['tombo','ule']);
+  assert.deepEqual(ler(),antes);
+  await salvar(['ule']);
+  assert.equal(JSON.parse(ler().fila).id,'ule');
+  assert.equal(ler().tentativas,0);
+  await salvar(['ule'],7);
+  assert.equal(ler().fila,null);
+  alarme=null;
+  await salvar(['ule'],6);
+  assert.ok(ler().fila);
+  assert.equal(alarme,agora+1000);
+  db.prepare('UPDATE avisos SET enviado=?,fila=NULL').run(data);
+  await salvar(['tombo']);
+  assert.equal(ler().fila,null);
+  db.exec('UPDATE avisos SET enviado=NULL');
+  agora=Date.parse('2026-12-24T03:00:00Z');
+  await salvar(['ule']);
+  assert.equal(ler().fila,null);
+});
+
 test('Web Push aceita só serviços de entrega e abre no destinatário de teste',async()=>{
   const dest=createECDH('prime256v1'), pub=dest.generateKeys(), auth=randomBytes(16);
   const s={endpoint:'https://fcm.googleapis.com/fcm/send/exemplo',keys:{p256dh:pub.toString('base64url'),auth:auth.toString('base64url')}};
@@ -48,7 +107,7 @@ test('a véspera fica congelada, diário privado não entra na precisão e apaga
   const db=new DatabaseSync(':memory:');
   const livro=new Livro({exec(q,...v){const a=db.prepare(q).all(...v);return {toArray:()=>a}}});
   const m=new Mare(livro,{transactionSync:f=>f(),setAlarm:async()=>{}});
-  const hoje=new Date().toISOString().slice(0,10);
+  const hoje=new Date(Date.now()-3*36e5).toISOString().slice(0,10);
   const regra={picos:['ule'],nota:6,destino:'a',inscricao:{}};
   await m.ajuste('1','salvar',regra);
   await m.prepara({...r,data:hoje});
@@ -61,7 +120,8 @@ test('a véspera fica congelada, diário privado não entra na precisão e apaga
   assert.equal(livro.diario('2').length,0);
   assert.deepEqual(livro.acerto(),{});
   livro.conta('2',sessao,Date.now());
-  assert.deepEqual(livro.acerto(),{ule:{iguais:1,n:1}});
+  const {iguais,n}=livro.acerto().ule;
+  assert.deepEqual({iguais,n},{iguais:1,n:1});
   livro.apagaPessoa('1');
   assert.equal(livro.diario('1').length,0);
   assert.deepEqual(await m.ajuste('1','ler',regra),{});

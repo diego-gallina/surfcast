@@ -191,7 +191,7 @@ class Ondas {
 
   // trens: {id da folha: [{tp, dir, h}, ...]}. Calcula primeiro o que está à vista.
   ondula(trens, dia, hora) {
-    if (this.larga) {
+    if (this.larga && this.base.modelo) {
       const { modelo, largo } = this.base, horas = modelo.horas;
       const i = dia * horas.length + horas.reduce((a, h, j) => Math.abs(h-hora) < Math.abs(horas[a]-hora) ? j : a, 0);
       if (i !== this.larga.chave) {
@@ -336,5 +336,19 @@ export class Mapa {
 
   // a grade fina de uma praia, que aparece quando chega perto
   praia(id, d) { for (const f of this.ondas.folhas) if (f.id.startsWith('praia:') && f.id !== `praia:${id}`) this.ondas.tira(f.id); if (!this.ondas.folhas.some(f => f.id === `praia:${id}`)) this.ondas.folha(`praia:${id}`, d.origem, d.fundo, { prof: 18, pena: 1.3 }); }
+  atualizaLargo(modelo, grade) {
+    if (grade && modelo && !this.ondas.larga) {
+      this.base.largo = grade;
+      this.ondas.base = this.base;
+      this.ondas.larga = this.ondas.folha('largo', grade.origem, grade.grade, { prof: 40, pena: .1 });
+      // A grade larga deve ser desenhada antes das folhas da costa.
+      this.ondas.folhas.unshift(this.ondas.folhas.pop());
+    }
+    if (!this.ondas.larga) return;
+    this.base.modelo = modelo;
+    // A mesma posição na semana agora aponta pra uma nova rodada.
+    this.ondas.larga.chave = null;
+    if (!modelo) this.ondas.larga.campo = null;
+  }
   ondula(trens, dia, hora) { this.ondas.ondula(trens, dia, hora); }
 }

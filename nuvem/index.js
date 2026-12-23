@@ -16,8 +16,8 @@ export class Caderno extends DurableObject {
   }
   agenda(r) { return this.mare.prepara(r); }
   alarm() { return this.mare.dispara(); }
-  diario(id) { return this.livro.diario(id); }
-  acerto() { return this.livro.acerto(); }
+  diario(id, mes) { return this.livro.diario(id, mes); }
+  acerto(agora) { return this.livro.acerto(agora); }
   entra(...a) { return leva(() => this.livro.entra(...a)); }
   quem(...a) { return this.livro.quem(...a); }
   sai(...a) { this.livro.sai(...a); }

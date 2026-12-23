@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { balanco, retrospectiva } from '../site/diario.js';
 import { atende } from '../nuvem/api.js';
 import { confereGoogle } from '../nuvem/google.js';
 import { Livro, POR_DIA } from '../nuvem/livro.js';
@@ -178,4 +179,67 @@ for (const k of ['facebook','x']) test('Login '+k+' desativado inclusive com cre
   }
   const eu=await atende(new Request(CASA+'/api/eu'),{redes,livro:{},cliente:CLIENTE});
   assert.deepEqual(await eu.json(),{google:CLIENTE,eu:null});
+});
+
+test('diário mensal inclui todo o mês só da conta e conta cada dia uma vez', async () => {
+  const { entra, pede, livro, db } = site();
+  const biscoito = await entra('1', 'Tati'), outro = await entra('2', 'Beto');
+  for (let dia = 1; dia <= 11; dia++) {
+    const data = '2026-11-'+String(dia).padStart(2,'0');
+    for (let hora = 5; hora < 15; hora++) {
+      livro.conta('1', { ...RELATO, data, hora, praia: hora === 7 ? 'ubu' : 'ule', privado: hora === 14, agua: hora === 8 ? 'Lisinha' : 'Boa' }, Date.parse(data));
+    }
+  }
+  livro.conta('1', { ...RELATO, privado:true }, AGORA);
+  livro.conta('2', { ...RELATO, data:'2026-10-01' }, AGORA);
+  const { meses, sessoes } = await pede('GET','diario?mes=2026-11',{ biscoito });
+  assert.deepEqual(meses,['2026-12','2026-11']);
+  assert.equal(sessoes.length,110);
+  assert.equal(sessoes[0].privado,1);
+  assert.equal(sessoes[0].data,'2026-11-11');
+  assert.deepEqual(retrospectiva(sessoes), {
+    titulo:'11 dias no mar · 110 sessões · 2 picos', picos:['ule','ubu'],
+    lembranca:'Caiu antes das 8h em 11 dias. Água lisinha em 11 sessões.'
+  });
+  assert.equal(retrospectiva([sessoes[0]]).titulo,'1 dia no mar · 1 sessão · 1 pico');
+  assert.equal(retrospectiva([]),null);
+  const dele = await pede('GET','diario?mes=2026-11',{biscoito:outro});
+  assert.deepEqual(dele.sessoes,[]);
+  assert.deepEqual(dele.meses,['2026-10']);
+  assert.equal((await pede('GET','diario?mes=2026-13',{biscoito})).codigo,400);
+  assert.equal((await pede('GET','diario?mes=2026-11')).codigo,401);
+  db.close();
+});
+
+test('balanço usa só a véspera, um relato público por pessoa e dia, em 90 dias de Brasília', async () => {
+  const { pede, livro, db } = site();
+  const agora = Date.parse('2026-12-24T02:30:00Z'); // ainda é dia 23 em Brasília
+  const dia = n => new Date(AGORA - n*864e5).toISOString().slice(0,10);
+  const registra = (autor, dias, hora, hb, opcoes = {}) => {
+    const data = dia(dias);
+    if (hb != null) livro.sql.exec('INSERT OR IGNORE INTO vespera VALUES (?,?,?,?)',data,'ule',hora,hb);
+    livro.conta(autor, { ...RELATO, data, hora, ...opcoes }, agora);
+  };
+  registra('1',0,6,0.5); // substituído pelo relato seguinte
+  registra('1',0,7,0.75);
+  registra('1',0,8,0.4,{privado:true});
+  registra('2',0,9,0.74);
+  registra('2',89,7,1.1);
+  registra('3',90,7,0.9); // fora da janela
+  registra('3',-1,7,0.9); // amanhã em Brasília
+  registra('4',0,10,null); // sem véspera
+  registra('4',0,11,0.9);
+  const alvo = livro.um('SELECT MAX(id) AS id FROM relatos').id;
+  for (const id of ['a','b','c']) livro.marca('denuncias',{id},alvo);
+  const medidas = (await pede('GET','acerto',{agora})).ule;
+  assert.deepEqual(medidas,{n:3,dias:2,iguais:1,acima:1,abaixo:1});
+  assert.match(balanco('Ulé',medidas),/3\/10 relatos/);
+  assert.doesNotMatch(balanco('Ulé',medidas),/bateu/);
+  for (let n=0;n<7;n++) registra('outra'+n,0,7,0.75);
+  const visto = livro.acerto(agora).ule;
+  assert.deepEqual(visto,{n:10,dias:2,iguais:8,acima:1,abaixo:1});
+  assert.match(balanco('Ulé',visto),/8 de 10 relatos de 2 dias/);
+  livro.apagaPessoa('1');
+  assert.equal(livro.acerto(agora).ule.n,9);
+  db.close();
 });

@@ -2,11 +2,11 @@ name: Previsão diária
 
 on:
   schedule:
-    # 5h07 em Brasília, todo dia. O GitHub às vezes atrasa alguns minutos.
-    - cron: "7 8 * * *"
+    # Brasília: 4h, 10h e 16h (folga antes dos avisos das 18h).
+    - cron: "0 7,13,19 * * *"
   workflow_dispatch:
   push:
-    paths: ["site/**", "surfcast/**", "dados/praias.json", "dados/alcance.json", "dados/mares/**", "dados/clima.json", ".github/workflows/previsao.yml"]
+    paths: [ "surfcast/**", "dados/praias.json", "dados/alcance.json", "dados/mares/**", "dados/clima.json", ".github/workflows/previsao.yml"]
 
 concurrency:
   group: previsao

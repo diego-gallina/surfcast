@@ -42,9 +42,11 @@ export async function envia(chaves, s, aviso, manda = fetch) {
   const iv = await deriva(ikm,salt,texto('Content-Encoding: nonce\0'),96);
   const aes = await crypto.subtle.importKey('raw',key,'AES-GCM',false,['encrypt']);
   const dado = await crypto.subtle.encrypt({name:'AES-GCM',iv},aes,junta(texto(JSON.stringify(aviso)),[2]));
+  // Um aparelho desconectado só deve receber o aviso até meia-noite de Brasília.
+  const ttl = aviso.teste ? 90 : Math.max(0, Math.min(21600, Math.floor((Date.parse(aviso.data+'T03:00:00Z')-Date.now())/1000)));
   const r = await manda(s.endpoint,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(8000),
     headers:{Authorization:'vapid t='+token+'.'+cod(sig)+', k='+chaves.publica,
-      'Content-Type':'application/octet-stream','Content-Encoding':'aes128gcm',TTL:aviso.teste?'90':'28800'},
+      'Content-Type':'application/octet-stream','Content-Encoding':'aes128gcm',TTL:String(ttl)},
     body:junta(salt,[0,0,16,0,65],as,dado)});
   await r.body?.cancel();
   return r.status;
