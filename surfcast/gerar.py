@@ -136,7 +136,7 @@ def monta(agora: datetime, mar: dict, ar: dict, largo: dict | None = None) -> di
         for i, t in enumerate(chave):
             trens = [{"h": em(x["h"], im, t), "t": em(x["t"], im, t), "dir": em(x["dir"], im, t), "id": j} for j, x in enumerate(pm["trens"])]
             tem = any(x["h"] is not None for x in trens)
-            r = na_praia(trens, em(pm["periodo"], im, t), alcance, a["prof_ponto"], c.get("fator", 1)) if tem else {"hb": None, "tp": None, "dir": None, "trens": []}
+            r = na_praia(trens, em(pm["periodo"], im, t), alcance, pm.get("prof") or a["prof_ponto"], c.get("fator", 1)) if tem else {"hb": None, "tp": None, "dir": None, "trens": []}
             kmh, vd = em(pv["kmh"], iv, t), em(pv["dir"], iv, t)
             qm = gosto_mare(m["nivel"][i], m["enche"][i], c.get("mare"))
             n = avalia(r["hb"], r["tp"], kmh, vd, a["olha"], qm) if r["hb"] is not None else {"nota": None}
@@ -235,7 +235,8 @@ def principal(agora: datetime | None = None) -> dict:
     agora = agora or datetime.now(LOCAL)
     onda, vento = pontos_de_busca()
     pasta = RAIZ / "dados/ultimo"
-    mar, _ = fontes.com_memoria("ondas", [lambda: fontes.ondas(onda, DIAS + 1)], pasta, agora)
+    grade = {tuple(p): {(lat, lon): h for lat, lon, h in opcoes} for p, opcoes in le("grade_ondas.json")}
+    mar, _ = fontes.com_memoria("ondas", [lambda: fontes.ondas(onda, DIAS + 1, grade)], pasta, agora)
     ar, _ = fontes.com_memoria("vento", [lambda: fontes.vento_openmeteo(vento, DIAS + 1), lambda: fontes.vento_noruega(vento, DIAS + 1)], pasta, agora)
     try:  # é só pro desenho do mapa: se faltar, a previsão sai igual
         largo, _ = fontes.com_memoria("largo", [lambda: fontes.mar_aberto([tuple(p) for p in le("largo.json")], DIAS + 1, LARGO)], pasta, agora)

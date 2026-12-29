@@ -25,6 +25,8 @@ TEMPO = "https://api.open-meteo.com/v1/forecast"
 NORUEGA = "https://api.met.no/weatherapi/locationforecast/2.0/compact"
 AGENTE = os.environ.get("SURFCAST_AGENTE", "surfcast/1.0")
 TRENS = ("swell_wave", "secondary_swell_wave", "wind_wave")
+CAMPOS_MAR = ["wave_height", "wave_period", "wave_direction"] + [
+    f"{t}_{c}" for t in TRENS for c in ("height", "period", "direction")]
 MODELOS_VENTO = ("ecmwf_ifs", "gfs_seamless", "meteofrance_seamless")
 
 
@@ -60,22 +62,91 @@ def _pontos(pontos) -> dict:
     return {"latitude": ",".join(f"{a:.4f}" for a, _ in pontos), "longitude": ",".join(f"{o:.4f}" for _, o in pontos)}
 
 
-def ondas(pontos: list[tuple[float, float]], dias: int) -> dict:
+def _mar_valido(h: dict, horas: list[str]) -> bool:
+    """Cobertura por ponto, inclusive quando há direção mas as alturas vêm nulas."""
+    def serie(c):
+        return isinstance(h.get(c), list) and len(h[c]) == len(horas)
+
+    if len(horas) < 72 or h.get("time") != horas or not all(serie(c) for c in CAMPOS_MAR):
+        return False
+    if sum(v is not None for v in h["wave_height"]) < 48:
+        return False
+
+    def completo(i):
+        total = h["wave_height"][i]
+        if total is None or not 0 <= total < 30:
+            return False
+        presentes = [t for t in TRENS if h[f"{t}_height"][i] is not None]
+        ativos = [t for t in presentes if h[f"{t}_height"][i] > .02]
+        if not ativos:
+            return bool(presentes) and total <= .05
+        return all((h[f"{t}_period"][i] or 0) > .5 and h[f"{t}_direction"][i] is not None
+                   for t in ativos)
+
+    return all(sum(completo(i) for i in range(inicio + 5, inicio + 19)) >= 12
+               for inicio in (0, 24, 48))
+
+
+def _pontos_molhados(pontos, base, grade):
+    """Preserva a ordem original. Um vizinho só serve se a carta e a série horária concordarem."""
+    def consulta(lote, selecao):
+        dados = _lista(busca(MARINHA, {**base, **_pontos(lote), "cell_selection": selecao,
+                                      "hourly": ",".join(CAMPOS_MAR), "models": "meteofrance_wave"}))
+        if not dados or len(dados) != len(lote) or not all(
+            isinstance(d, dict) and isinstance(d.get("hourly"), dict)
+            and all(isinstance(d.get(k), (int, float)) for k in ("latitude", "longitude")) for d in dados
+        ):
+            raise FonteFora("MFWAM devolveu um lote incompleto")
+        return dados
+
+    def coordenada(d):
+        return round(d["latitude"], 4), round(d["longitude"], 4)
+
+    dados = consulta(pontos, "sea")
+    horas = next((d["hourly"].get("time") for d in dados if d["hourly"].get("time")), None)
+    try:
+        inicio = datetime.fromisoformat(horas[0])
+        if inicio.hour or inicio.minute or any(
+            t != (inicio + timedelta(hours=i)).isoformat(timespec="minutes") for i, t in enumerate(horas)
+        ):
+            raise ValueError
+    except (TypeError, IndexError, ValueError, KeyError):
+        raise FonteFora("MFWAM sem horários consecutivos desde a meia-noite") from None
+    faltam = []
+    for i, (p, d) in enumerate(zip(pontos, dados)):
+        local = coordenada(d)
+        if (local != p and local not in grade.get(p, {})) or not _mar_valido(d["hourly"], horas):
+            faltam.append(i)
+    if faltam:
+        # Uma só chamada extra, apenas com os pontos necessários.
+        lote = list(dict.fromkeys(q for i in faltam for q in grade.get(pontos[i], {})))
+        opcoes = {coordenada(d): d for d in consulta(lote, "nearest")
+                  if _mar_valido(d["hourly"], horas)} if lote else {}
+        for i in faltam:
+            p = pontos[i]
+            escolhido = next((q for q in grade.get(p, {}) if q in opcoes), None)
+            if escolhido is None:
+                raise FonteFora(f"MFWAM sem série completa na área de {p}")
+            print(f"  ondas: {p} sem célula adequada, usando {escolhido}")
+            dados[i] = opcoes[escolhido]
+    return dados
+
+
+def ondas(pontos: list[tuple[float, float]], dias: int, grade=None) -> dict:
     """Trens de onda por hora em cada ponto, e a altura total de outros modelos para medir a concordância."""
-    campos = ["wave_height", "wave_period", "wave_direction"] + [f"{t}_{c}" for t in TRENS for c in ("height", "period", "direction")]
-    base = {**_pontos(pontos), "timezone": "America/Sao_Paulo", "forecast_days": dias, "cell_selection": "nearest"}
-    r = _lista(busca(MARINHA, {**base, "hourly": ",".join(campos), "models": "meteofrance_wave"}))
+    base = {"timezone": "America/Sao_Paulo", "forecast_days": dias, "cell_selection": "sea"}
+    grade = grade or {}
+    r = _pontos_molhados(pontos, base, grade)
     fora = {"horas": r[0]["hourly"]["time"], "pontos": []}
-    for d in r:
+    for p, d in zip(pontos, r):
         h = d["hourly"]
+        local = round(d["latitude"], 4), round(d["longitude"], 4)
         fora["pontos"].append({
-            "lat": round(d["latitude"], 4), "lon": round(d["longitude"], 4),
+            "lat": local[0], "lon": local[1], "prof": grade.get(p, {}).get(local),
             "total": h["wave_height"], "periodo": h["wave_period"], "dir": h["wave_direction"],
             "trens": [{"h": h[f"{t}_height"], "t": h[f"{t}_period"], "dir": h[f"{t}_direction"]} for t in TRENS],
         })
-    validas = sum(v is not None for v in fora["pontos"][0]["total"])
-    if validas < 48:
-        raise FonteFora(f"MFWAM veio com só {validas} horas válidas")
+    base.update(_pontos([(p["lat"], p["lon"]) for p in fora["pontos"]]))
     # o resto é bônus: se faltar, a previsão sai do mesmo jeito
     try:
         o = _lista(busca(MARINHA, {**base, "hourly": "wave_height", "models": "ecmwf_wam,ncep_gfswave025"}, 2))
@@ -98,11 +169,20 @@ def ondas(pontos: list[tuple[float, float]], dias: int) -> dict:
 
 def mar_aberto(pontos: list[tuple[float, float]], dias: int, horas: tuple[int, ...]) -> dict:
     """O mar como um todo (altura, período e direção) longe da costa, só nas horas pedidas. É o que o mapa desenha lá fora."""
-    r = _lista(busca(MARINHA, {**_pontos(pontos), "timezone": "America/Sao_Paulo", "forecast_days": dias, "cell_selection": "nearest",
+    r = _lista(busca(MARINHA, {**_pontos(pontos), "timezone": "America/Sao_Paulo", "forecast_days": dias, "cell_selection": "sea",
                                "hourly": "wave_height,wave_period,wave_direction", "models": "meteofrance_wave"}))
+    if not r or len(r) != len(pontos) or not r[0].get("hourly", {}).get("time"):
+        raise FonteFora("mar aberto sem pontos ou horários")
     quais = [i for i, t in enumerate(r[0]["hourly"]["time"]) if int(t[11:13]) in horas]
+    if not quais:
+        raise FonteFora("mar aberto sem horários pro mapa")
     fora = {"horas": [r[0]["hourly"]["time"][i] for i in quais], "pontos": []}
-    for (lat, lon), d in zip(pontos, r):
+    usados = set()
+    for d in r:
+        lat, lon = round(d["latitude"], 4), round(d["longitude"], 4)
+        if (lat, lon) in usados:
+            continue
+        usados.add((lat, lon))
         h = d["hourly"]
         fora["pontos"].append({"lat": lat, "lon": lon, **{k: [h[c][i] for i in quais] for k, c in (("h", "wave_height"), ("t", "wave_period"), ("dir", "wave_direction"))}})
     if sum(p["h"][0] is not None for p in fora["pontos"]) < 0.7 * len(pontos):

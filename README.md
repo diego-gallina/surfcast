@@ -37,7 +37,7 @@ Depois abra http://localhost:8000. O primeiro comando busca os dados e escreve a
 
 ## Como a conta é feita
 
-1. **Mar aberto.** O modelo MFWAM, da Météo-France, separa o mar em até três trens: dois swells e a vaga do vento, cada um com altura, período e direção.
+1. **Mar aberto.** O modelo MFWAM, da Météo-France, separa o mar em até três trens: dois swells e a vaga do vento, cada um com altura, período e direção. Se a grade mudar ou faltar cobertura, a busca tenta pontos próximos no mar, de frente pras praias, com profundidades conferidas na carta. As opções ficam em `dados/grade_ondas.json`. Se não houver opção válida, vale a última busca boa, com aviso no site.
 2. **Até a praia.** Cada trem é levado por raios que curvam no raso e morrem quando batem em terra. O resultado, por período e direção, fica em `dados/alcance.json`.
 3. **Quebra.** A altura na arrebentação segue Komar e Gaughan (1972). Vaga com menos de 6 s conta cada vez menos, porque mexe o mar mas não dá onda.
 4. **Vento.** Média de ECMWF, GFS e Météo-France, classificada pelo ângulo com a praia. Se a fonte principal recusar, entra a MET Norway.
@@ -85,14 +85,14 @@ pip install -r ferramentas/requirements.txt
 ```
 
 ```bash
-python3 ferramentas/alcance.py && python3 ferramentas/mapa.py && python3 ferramentas/clima.py
+python3 ferramentas/alcance.py && python3 ferramentas/grade_ondas.py && python3 ferramentas/mapa.py && python3 ferramentas/clima.py
 ```
 
 Para uma praia fora do ES e da Baixada, acrescente antes a costa em `dados/litoral.json` (terra à esquerda da linha, como no OpenStreetMap) e o fundo com `ferramentas/fundo.py`. Para outro porto de maré, baixe a tábua em PDF da Marinha e rode `ferramentas/ajusta_mare.py`.
 
 ## Publicar
 
-As rodadas estão agendadas pras 4h, 10h e 16h de Brasília no ramo principal. O GitHub pode atrasar o início. O arquivo `.github/workflows/previsao.yml` gera os dados e os grava no repositório. A Cloudflare publica o site a partir do ramo. Pra rodar fora de hora, abra [Previsão diária](https://github.com/diego-gallina/surfcast/actions/workflows/previsao.yml) e escolha **Run workflow**.
+As rodadas estão agendadas pras 4h13, 10h13 e 16h13 de Brasília no ramo principal. O GitHub pode atrasar o início. O arquivo `.github/workflows/previsao.yml` gera os dados e os grava no repositório. A Cloudflare publica o site a partir do ramo. Pra rodar fora de hora, abra [Previsão diária](https://github.com/diego-gallina/surfcast/actions/workflows/previsao.yml) e escolha **Run workflow**.
 
 ### surf.dgo.fi, no Cloudflare
 

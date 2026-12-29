@@ -2,11 +2,11 @@ name: Previsão diária
 
 on:
   schedule:
-    # Brasília: 4h, 10h e 16h (folga antes dos avisos das 18h).
-    - cron: "0 7,13,19 * * *"
+    # Brasília: 4h13, 10h13 e 16h13, fora do pico de início da hora.
+    - cron: "13 7,13,19 * * *"
   workflow_dispatch:
   push:
-    paths: [ "surfcast/**", "dados/praias.json", "dados/alcance.json", "dados/mares/**", "dados/clima.json", ".github/workflows/previsao.yml"]
+    paths: [ "surfcast/**", "dados/praias.json", "dados/alcance.json", "dados/grade_ondas.json", "dados/mares/**", "dados/clima.json", ".github/workflows/previsao.yml"]
 
 concurrency:
   group: previsao

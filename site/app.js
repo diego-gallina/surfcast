@@ -414,7 +414,43 @@ function semHoje() {
   poe(aviso, 'Sem previsão pra hoje. ', botao({class:'simples'}, () => location.reload(), 'Tentar de novo'));
 }
 
-const pega = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Error(u + ': ' + r.status); return r.json(); });
+const pega = (u, signal) => fetch(u, { cache: 'no-cache', signal }).then(r => { if (!r.ok) throw Error(u + ': ' + r.status); return r.json(); });
+async function buscaPrevisao() {
+  const controle = new AbortController(), prazo = setTimeout(() => controle.abort(), 20000);
+  try { return await pega('dados/previsao.json', controle.signal); }
+  finally { clearTimeout(prazo); }
+}
+
+// Só inicia mapa, conta e controles uma vez, quando houver dados pra hoje.
+export async function primeiraPrevisao() {
+  for (;;) {
+    try {
+      const p = await buscaPrevisao(), a = agoraLa(), selecao = datas(p.dias, a.data);
+      if (selecao) return { p, a, selecao };
+      semHoje();
+    } catch {
+      $('manchete').textContent = 'Não deu pra carregar a previsão';
+      $('frase').textContent = 'Confira a conexão. Vou tentar de novo.';
+    }
+    await new Promise(resolve => {
+      const tenta = () => {
+        if (document.hidden) return;
+        clearInterval(timer);
+        removeEventListener('online', tenta);
+        document.removeEventListener('visibilitychange', tenta);
+        resolve();
+      };
+      const timer = setInterval(tenta, 120000);
+      addEventListener('online', tenta);
+      document.addEventListener('visibilitychange', tenta);
+    });
+  }
+}
+
+// O relógio confere a cada minuto. Com a rodada vencida, tenta no próximo minuto completo.
+export function intervalo(gerado, minutos) {
+  return (Date.now() - Date.parse(gerado) >= 24 * 36e5 ? 1 : minutos) * 60000;
+}
 function acompanha() {
   let ultima = Date.now(), hora = agoraLa().hora, buscando = false;
   const caixa = $('caixa');
@@ -444,15 +480,15 @@ function acompanha() {
     avisos();
     muda({dia:selecao.dia}, true);
   }
-  async function verifica() {
+  async function verifica(minutos) {
     if (document.hidden || caixa.open || buscando) return;
     const a = agoraLa(), virou = P.dias[P.hoje].data !== a.data;
     if (hora !== a.hora) { hora = a.hora; if (!virou) sugere(); }
-    if (!virou && Date.now() - ultima < 5 * 60000) return;
+    if (!virou && Date.now() - ultima < intervalo(P.gerado_em, minutos)) return;
     if (virou) aplica(P, a.data);
     buscando = true;
     try {
-      const nova = await pega('dados/previsao.json');
+      const nova = await buscaPrevisao();
       if (caixa.open || document.hidden) { ultima = 0; return; }
       const data = agoraLa().data;
       if (Date.parse(nova.gerado_em) > Date.parse(P.gerado_em) && datas(nova.dias, data)) aplica(nova, data);
@@ -465,15 +501,12 @@ function acompanha() {
       }
     } finally { buscando = false; }
   }
-  document.addEventListener('visibilitychange', verifica);
-  caixa.addEventListener('close', verifica);
-  addEventListener('pageshow', verifica);
-  addEventListener('online', () => { ultima = 0; verifica(); });
-  setInterval(() => {
-    if (document.hidden) return;
-    const a = agoraLa();
-    if (P.dias[P.hoje].data !== a.data || hora !== a.hora || Date.now() - ultima >= 15 * 60000) verifica();
-  }, 60000);
+  const volta = () => verifica(5);
+  document.addEventListener('visibilitychange', volta);
+  caixa.addEventListener('close', volta);
+  addEventListener('pageshow', volta);
+  addEventListener('online', () => { ultima = 0; volta(); });
+  setInterval(() => verifica(15), 60000);
 }
 
 function tema() {
@@ -505,11 +538,11 @@ async function começa() {
   const tela = matchMedia('(min-width: 900px)');
   const ajusta = () => { document.querySelector('.direcao').open = tela.matches; };
   ajusta(); tela.addEventListener('change', ajusta);
-  P = await pega('dados/previsao.json');
+  const { p, a, selecao } = await primeiraPrevisao();
+  P = p;
+  document.querySelector('main').hidden = false;
   PRIMEIRA = P.primeira; ULTIMA = P.ultima; POR_DIA = ULTIMA - PRIMEIRA + 1; $('hora').min = PRIMEIRA; $('hora').max = ULTIMA;
-  const a = agoraLa(), pedida = acha(location.hash.slice(1)), inicial = (pedida || acha(lembra('praia')))?.regiao || INICIAL;
-  const selecao = datas(P.dias, a.data);
-  if (!selecao) return semHoje();
+  const pedida = acha(location.hash.slice(1)), inicial = (pedida || acha(lembra('praia')))?.regiao || INICIAL;
   P.hoje = selecao.hoje; estado.dia = P.hoje;
   const j = (pedida || acha(lembra('praia')) || acha(P.regioes.find(g => g.id === inicial).dias[P.hoje].melhor))?.dias[P.hoje];
   if (j && a.data === P.dias[P.hoje].data && a.hora > j.fim && P.dias[P.hoje + 1]) estado.dia = P.hoje + 1; // a janela de hoje já passou
@@ -538,4 +571,4 @@ async function começa() {
   if (mapa) { if (detalhe[estado.praia]) mapa.praia(estado.praia, detalhe[estado.praia]); ondula(); pinos(); cabeca(); escolhas(); mapa.voa(daRegiao(), { duration: 0 }); }
 }
 
-começa().catch(e => { console.error(e); $('manchete').textContent = 'Não deu pra carregar a previsão'; $('frase').textContent = 'Confira a conexão e abra de novo.'; });
+if (typeof document !== 'undefined') começa().catch(e => { console.error(e); $('manchete').textContent = 'Não deu pra carregar a previsão'; $('frase').textContent = 'Confira a conexão e abra de novo.'; });
