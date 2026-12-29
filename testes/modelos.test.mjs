@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resumo } from '../site/modelos.js';
+import { resumo, mixES } from '../site/modelos.js';
+
+test('a nota só indica o mix na hora publicada no ES, nunca na reserva', () => {
+  const pico = {mix_es_cm:[0, null, 140, 145], hb:[0, 1, 1.4, 1.4]};
+  assert.equal(mixES(pico,0,'ES'), 0);
+  assert.equal(mixES(pico,1,'ES'), null);
+  assert.equal(mixES(pico,2,'ES'), 1.4);
+  assert.equal(mixES(pico,3,'ES'), null);
+  assert.equal(mixES(pico,2,'SP'), null);
+  assert.equal(mixES({...pico,fonte_ondas:'GFS'},2,'ES'), null);
+});
 
 test('cruza só modelos distintos e na mesma hora', () => {
   const cm = {mfwam:[40, 61], gfs:[39, 94], gwam:[50, 146], outro:[40, 61]};

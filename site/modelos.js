@@ -17,28 +17,51 @@ export function resumo(cm, i) {
   return { linhas, frase, media, mediana:n === 3 ? alturas[1] : null, mix };
 }
 
-export function mostraModelos(painel, pico, i, hora) {
+export function mixES(pico, i, uf) {
+  const cm = pico.mix_es_cm?.[i];
+  if (uf !== 'ES' || pico.fonte_ondas || !Number.isInteger(cm) || cm < 0 || cm >= 900 || pico.hb?.[i] !== cm/100) return null;
+  return cm/100;
+}
+
+export function mostraModelos(painel, pico, i, hora, uf) {
   const r = resumo(pico.modelos_cm, i);
-  painel.hidden = !r;
-  if (!r) { painel.open = false; return; }
-  painel.querySelector('summary').textContent = r.frase;
-  const teto = Math.max(.3, ...r.linhas.map(x => x.h));
-  const ficha = r.linhas.map(x => {
+  const mix = mixES(pico, i, uf);
+  painel.hidden = !r && mix == null;
+  if (painel.hidden) { painel.open = false; return; }
+  painel.querySelector('summary').textContent = r?.frase || 'Como a gente calcula o Mix ES';
+  const linhas = r?.linhas || [];
+  const teto = Math.max(.3, ...linhas.map(x => x.h));
+  const ficha = linhas.map(x => {
     const barra = el('i');
     barra.style.width = (100*x.h/teto)+'%';
     return el('div', {class:'linha-modelo'}, el('b', {}, x.nome), el('div', {class:'medida'}, barra),
       el('span', {}, n1(x.h,2)+' m'));
   });
-  poe(painel.querySelector('div'), el('p', {}, 'Série na quebra às '+hora+'h'), ...ficha,
-    el('b', {}, 'Média '+n1(r.media,2)+' m'+(r.mediana == null ? '' : ' · Mediana '+n1(r.mediana,2)+' m')),
-    r.mix == null ? null : el('p', {}, 'Em teste · 80% MFWAM + 20% GFS dão '+n1(r.mix,2)+' m.'),
-    el('p', {}, 'A conta considera o fundo e a direção da praia. A nota usa '+
-      (pico.fonte_ondas || 'o MFWAM')+'. Veja o placar em Relatos.'));
+  poe(painel.querySelector('div'),
+    mix == null ? null : el('b', {}, 'Mix ES · série de '+n1(mix,2)+' m às '+hora+'h'),
+    mix == null ? null : el('p', {}, 'A nota usa 50% MFWAM, 30% GFS e 20% ECMWF na altura em mar aberto. Depois entram o fundo e a direção do pico.'),
+    r ? el('p', {}, mix == null ? 'Série na quebra às '+hora+'h' : 'Pra comparar na quebra') : null, ...ficha,
+    r ? el('b', {}, 'Média '+n1(r.media,2)+' m'+(r.mediana == null ? '' : ' · Mediana '+n1(r.mediana,2)+' m')) : null,
+    r?.mix == null ? null : el('p', {}, 'Em teste · 80% MFWAM + 20% GFS dão '+n1(r.mix,2)+' m.'),
+    mix == null ? el('p', {}, (uf === 'ES' ? 'Mix ES indisponível nessa hora. ' : '')+'A nota usa '+
+      (pico.fonte_ondas || 'o MFWAM')+'. Veja o placar em Relatos.') : null);
+}
+
+export function placarES(m) {
+  const dias = m?.dias || 0;
+  const r = m?.resultados;
+  if (dias < 10 || !r) return el('p', {}, 'Mix ES × MFWAM · '+dias+'/10 dias com relatos pra comparar a nova previsão com a anterior.');
+  return el('section', {class:'placar-modelos'}, el('h3', {}, 'Mix ES × MFWAM'),
+    el('p', {}, 'Os mesmos '+m.n+' relatos em '+dias+' dias. Menor erro em faixas é melhor.'),
+    ...['mix_es','mfwam'].sort((a,b) => r[a].erro-r[b].erro).map(k => el('div', {},
+      el('b', {}, k === 'mix_es' ? 'Mix ES' : 'MFWAM'), el('span', {}, r[k].iguais+'/'+m.n+' na faixa'),
+      el('span', {}, n1(r[k].erro,2)))),
+    el('p', {}, 'Cada dia pesa igual. Essa dupla também conta nos dias sem GWAM.'));
 }
 
 export function placarModelos(m) {
   const dias = m?.dias || 0;
-  if (dias < 10 || !m.resultados) return el('p', {}, dias+'/10 dias com relatos e os três modelos nos últimos 90 dias. Com dez dias já dá pra comparar aqui.');
+  if (dias < 10 || !m.resultados) return el('p', {}, 'Placar geral · '+dias+'/10 dias com relatos e os três modelos nos últimos 90 dias.');
   const linhas = Object.keys(NOMES).filter(k => Number.isFinite(m.resultados[k]?.erro))
     .sort((a,b) => m.resultados[a].erro - m.resultados[b].erro);
   return el('section', {class:'placar-modelos'}, el('h3', {}, 'Quem chegou mais perto'),

@@ -332,3 +332,103 @@ test('seis candidatos usam só os mesmos relatos elegíveis e o erro pesa cada d
   livro.apagaPessoa('1');
   assert.deepEqual(livro.acerto(AGORA).ule.modelos,{n:1,dias:1});
 });
+
+function previsaoES(data) {
+  const {p,agora,ule} = previsao(data);
+  p.regioes = [{id:'guarapari',uf:'ES'},{id:'baixada',uf:'SP'}];
+  const x = p.praias[0];
+  x.regiao = 'guarapari';
+  x.hb = Array(98).fill(.75);
+  x.mix_es_cm = Array(98).fill(75);
+  x.modelos_cm = {mfwam:Array(98).fill(50)};
+  ule.mfwam.fill(.5);
+  return {agora,p,x,ule};
+}
+
+test('só o mix publicado na praia do ES pontua, sem completar lacunas nem alterar SP', async t => {
+  const {livro,db} = site();
+  t.after(()=>db.close());
+  const mare = new Mare(livro,{transactionSync:f=>f()});
+  const {agora,p,x} = previsaoES('2027-01-01');
+  p.praias.push({...x,id:'tombo',regiao:'baixada'});
+  p.comparacao.praias.tombo = p.comparacao.praias.ule;
+  p.ondas = {reserva:true}; // outro pico entrou em reserva
+  p.praias.push({...x,id:'ubu',fonte_ondas:'GFS Wave da NOAA'});
+  x.mix_es_cm[14]=null; // às 5h não houve mix
+  x.modelos_cm.mfwam[15]=null;
+  x.mix_es_cm[16]=74; // não foi o que saiu no site
+  x.modelos_cm.mfwam[17]=54.5;
+  x.modelos_cm.mfwam[18]=900;
+  x.modelos_cm.mfwam[27]=165;
+  for (const altera of [{ondas:{velho:true}}, {vento:{velho:true}}, {regioes:[]},
+      {gerado_em:new Date(agora+1).toISOString()}, {gerado_em:'2026-12-31T02:59Z'}]) {
+    assert.equal(rodada({...p,...altera},agora).praias[0].mix_es,undefined);
+  }
+  await mare.prepara(rodada(p,agora));
+  const ler = () => livro.todos('SELECT praia,hora,mfwam,mix_es FROM mix_es_vespera ORDER BY hora');
+  const primeira=ler();
+  assert.deepEqual(primeira.map(r=>r.hora),[10,11,12,13,14,15,16,17,18]);
+  assert.ok(primeira.every(r=>r.praia==='ule' && r.mix_es===.75));
+  assert.equal(primeira.at(-1).mfwam,1.65);
+  assert.equal(livro.um("SELECT COUNT(*) AS n FROM modelos_vespera WHERE praia='tombo'").n,14);
+  assert.equal(livro.um("SELECT COUNT(*) AS n FROM vespera WHERE praia='tombo'").n,14);
+  const nova=previsaoES('2027-01-01');
+  nova.x.modelos_cm.mfwam.fill(100);
+  await mare.prepara(rodada(nova.p,agora));
+  assert.deepEqual(ler(),primeira);
+  const posterior=previsaoES('2027-04-02');
+  await mare.prepara(rodada(posterior.p,posterior.agora));
+  assert.equal(livro.um("SELECT hora FROM mix_es_vespera WHERE data='2027-01-01'"),undefined);
+});
+
+test('dupla do ES independe do GWAM e dos seis, com a mesma seleção de relatos e peso por dia', async t => {
+  const {livro,db,pede} = site();
+  t.after(()=>db.close());
+  const mare = new Mare(livro,{transactionSync:f=>f()});
+  const conta = (id,data,hora,opcoes={})=>livro.conta(id,{...RELATO,data,hora,...opcoes},Date.parse(data));
+  for (let dia=1;dia<=10;dia++) {
+    const data = '2026-12-'+String(dia).padStart(2,'0');
+    const {agora,p,x,ule} = previsaoES(data);
+    if (dia < 10) ule.gwam.fill(null);
+    x.mix_es_cm[18]=null;
+    await mare.prepara(rodada(p,agora));
+    conta('1',data,7);
+  }
+  const dia='2026-12-09';
+  conta('1',dia,8,{privado:true});
+  conta('2',dia,5,{tamanho:'Joelho'});
+  conta('3',dia,7);
+  conta('3',dia,9); // o relato elegível mais recente foi numa hora sem mix
+  conta('4',dia,8);
+  const id=livro.um('SELECT MAX(id) AS id FROM relatos').id;
+  for (const autor of ['a','b','c']) livro.marca('denuncias',{id:autor},id);
+  const antes=await pede('GET','acerto',{agora:Date.parse('2026-12-10T02:59Z')});
+  assert.deepEqual(antes.ule.mix_es,{n:10,dias:9});
+  const depois=await pede('GET','acerto');
+  assert.equal(depois.ule.n,12);
+  assert.deepEqual(depois.ule.modelos,{n:1,dias:1});
+  assert.deepEqual(depois.ule.mix_es,{n:11,dias:10,resultados:{
+    mfwam:{iguais:1,erro:.95},mix_es:{iguais:10,erro:.05}}});
+  livro.apagaPessoa('1');
+  assert.deepEqual(livro.acerto(AGORA).ule.mix_es,{n:1,dias:1});
+});
+
+test('migração do placar preserva a véspera e os seis candidatos antigos sem retroagir', async t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  db.exec(`CREATE TABLE vespera (data TEXT, praia TEXT, hora INTEGER, hb REAL, PRIMARY KEY(data,praia,hora));
+    CREATE TABLE modelos_vespera (data TEXT, praia TEXT, hora INTEGER, mfwam REAL, gfs REAL, gwam REAL,
+      media REAL, mediana REAL, mix REAL, PRIMARY KEY(data,praia,hora));
+    INSERT INTO vespera VALUES ('2026-12-23','ule',7,1.2);
+    INSERT INTO modelos_vespera VALUES ('2026-12-23','ule',7,.9,.7,.8,.8,.8,.86);`);
+  const sql = {exec(q,...v) { const l=db.prepare(q).all(...v); return {toArray:()=>l}; }};
+  const livro = new Livro(sql);
+  const mare = new Mare(livro,{transactionSync:f=>f()});
+  const {p,agora}=previsaoES('2026-12-23');
+  await mare.prepara(rodada(p,agora));
+  livro.conta('1',RELATO,AGORA);
+  const aberto = new Livro(sql);
+  assert.equal(aberto.um('SELECT mix FROM modelos_vespera WHERE hora=7').mix,.86);
+  assert.equal(aberto.um('SELECT hb FROM vespera WHERE hora=7').hb,1.2);
+  assert.deepEqual(aberto.acerto(AGORA).ule,{n:1,dias:1,iguais:0,acima:0,abaixo:1,modelos:{n:1,dias:1}});
+});

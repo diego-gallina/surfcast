@@ -61,7 +61,9 @@ Depois abra http://localhost:8000. O primeiro comando busca os dados e escreve a
 
 Abra a comparação na leitura por hora. MFWAM, GFS Wave e GWAM passam pelo cálculo de cada pico. O site mostra o tamanho da série de cada um, a média, a mediana e uma mistura em teste com 80% de MFWAM e 20% de GFS. Se a diferença chegar a duas faixas de tamanho em pelo menos metade da melhor janela regional, a confiança fica no máximo em média.
 
-Em **Relatos → Placar dos modelos**, os seis candidatos disputam os mesmos relatos públicos, com previsão guardada na véspera. O placar abre com dez dias distintos de comparação no pico nos últimos 90 dias. O [teste com satélites, boia e estações](docs/acerto-2026.md) mostra por que a nota e os avisos ainda usam a fonte principal de ondas.
+**No ES**, a série usada na nota, nas janelas e nos avisos leva em conta a combinação que teve menor erro no [teste em mar aberto](docs/acerto-2026.md). O Mix ES usa 50% MFWAM, 30% GFS e 20% ECMWF na altura significativa. Ele preserva o detalhe costeiro, os períodos e as direções do MFWAM. Na Baixada Santista segue valendo a conta de antes. O vento não mudou.
+
+Em **Relatos → Placar dos modelos**, a comparação do Mix ES com o MFWAM usa só as horas em que os dois estavam disponíveis na véspera. É independente do placar dos seis candidatos, que exige também o GWAM. Cada placar abre com dez dias distintos de comparação no pico nos últimos 90 dias. A [conferência semanal com satélites](https://github.com/diego-gallina/surfcast/actions/workflows/monitor-ondas.yml) acompanha a altura em mar aberto por estado, sem alterar os pesos.
 
 **O que falta provar:** o tamanho da onda na areia. Ninguém mede onda nessas praias. Uma pista a favor: a ressaca [noticiada em Anchieta](https://eshoje.com.br/espirito-santo/2026/07/marinha-alerta-para-ventos-fortes-e-mar-agitado-no-es/) em 14 e 15 de julho de 2026 sai na reconstituição como o 20º maior dia entre 1.816. Outra: a conta não sabe a fama de praia nenhuma, e em 535 dias refeitos com vento medido ela põe Regência no topo do estado e Praia do Morro, Piúma e Camburi entre as mansas. A prova de verdade vem de quem cai: use **Contar como estava o mar**, no site.
 
@@ -98,7 +100,7 @@ Para uma praia fora do ES e da Baixada, acrescente antes a costa em `dados/litor
 
 ### Se faltar uma fonte
 
-O MFWAM continua como primeira escolha. Em cada rodada normal também buscamos GFS Wave da NOAA e GWAM do DWD pelo [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api) pra comparar. Só os pontos que falharam trocam a fonte da nota, primeiro pra GFS e depois pra GWAM. As duas grades têm 0,25°, com menos detalhe perto da costa. A tabela `dados/grade_reserva.json` traz as profundidades e as opções de cada ponto. A cada rodada voltamos a testar a fonte principal.
+O MFWAM fornece os trens de onda. Se faltar um dos três modelos na célula do Mix ES, a conta tenta outra célula aprovada e, sem trio, mantém a previsão original da hora. Também buscamos GFS Wave da NOAA e GWAM do DWD pelo [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api) pra comparar. Onde faltar o MFWAM, tentamos primeiro GFS e depois GWAM, sem misturar a reserva. As duas grades têm 0,25°, com menos detalhe perto da costa. A tabela `dados/grade_reserva.json` traz as profundidades e as opções de cada ponto. A cada rodada voltamos a testar a fonte principal.
 
 Se o serviço inteiro cair ou sobrarem pontos sem cobertura, o gerador busca o [GFS Wave direto da NOAA](https://www.nco.ncep.noaa.gov/pmb/products/wave/). É uma rota independente pro mesmo modelo americano. São seis recortes por dia de previsão, de três em três horas, com interpolação entre eles. Os 42 recortes servem pras ondas, pro vento e pro mapa. A [pausa do NOMADS](https://nomads.ncep.noaa.gov/info.php?page=gribfilter) de dez segundos entre consultas acrescenta pelo menos sete minutos à rodada de emergência. Só a falta do desenho em mar aberto não dispara esse download.
 

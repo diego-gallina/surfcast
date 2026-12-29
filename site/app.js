@@ -2,8 +2,8 @@ import { consulta, datas, mudanca, sugira } from './escolha.js?v=mar11';
 import { Mar } from './mar.js';
 let Mapa, temMapa;
 import { $, ROTULOS, angulo, botao, calmo, classe, corpo, el, guarda, horario, icone, lembra, maiuscula, n1, poe, rapido, relogio, rotulo, rumo, seta, sv, tamanho } from './pecas.js';
-import { ligaConta } from './conta.js?v=mar14';
-import { mostraModelos } from './modelos.js?v=mar14';
+import { ligaConta } from './conta.js?v=mar15';
+import { mostraModelos } from './modelos.js?v=mar15';
 
 const LADO = { calmo: 'quase parado', terral: 'terral, alisa a onda', 'terral de lado': 'terral meio de lado', lateral: 'de lado', 'maral de lado': 'maral meio de lado', maral: 'maral, bagunça a onda' };
 const FAIXA_VENTO = { calmo: 'calmo', terral: 'terral', 'terral de lado': 'terral', lateral: 'de lado', 'maral de lado': 'maral', maral: 'maral' };
@@ -259,7 +259,7 @@ function cameras() {
 
 function leitura() {
   const p = praia(), i = idx(), nota = p.nota[i], c = $('leitura');
-  mostraModelos($('cruzamento'), p, i, estado.hora);
+  mostraModelos($('cruzamento'), p, i, estado.hora, regiao(p.regiao).uf);
   if (nota == null) { c.replaceChildren(el('b', {}, `${estado.hora}h`), 'Falta dado pra essa hora'); return; }
   c.replaceChildren(el('b', {}, `${estado.hora}h: nota ${n1(nota)}, ${rotulo(nota).toLowerCase()}`),
     `${tamanho(p.hb[i])}, série ${corpo(p.hb[i])}. Vento ${rumo(p.vdir[i])}, ${p.kmh[i]} km/h, ${FAIXA_VENTO[P.ventos[p.vento[i]]]}. Maré ${n1(mare().nivel[i])} m, ${mare().enche[i] ? 'enchendo' : 'secando'}.`);
@@ -414,7 +414,7 @@ export function mostraFontes({ ondas, vento, largo }) {
     if (!FONTES.has(t)) return t;
     return el('a', { href: FONTES.get(t) }, t + (licenca.delete(t) ? ' (CC BY 4.0)' : ''));
   });
-  poe($('fonte-ondas'), ...credito(mar));
+  poe($('fonte-ondas'), ...credito(mar), ondas.mix_es ? '. No ES, o Mix ES combina 50% MFWAM, 30% GFS e 20% ECMWF na altura em mar aberto' : null);
   poe($('fonte-vento'), ...credito(vento.fonte));
   const outra = largo?.fonte && largo.fonte !== mar;
   poe($('fonte-largo'), ...(outra ? [el('b', {}, 'Mar aberto'), ' · ', ...credito(largo.fonte), '. '] : []),
@@ -491,7 +491,7 @@ function acompanha() {
     }
     if (proxima !== P) {
       // O campo opcional desaparece quando a fonte principal volta.
-      P.praias.forEach((p,i) => Object.assign(p, { fonte_ondas: null, modelos_cm: null }, proxima.praias[i]));
+      P.praias.forEach((p,i) => Object.assign(p, { fonte_ondas: null, modelos_cm: null, mix_es_cm: null }, proxima.praias[i]));
       P = { ...proxima, praias:P.praias };
       mapa?.atualizaLargo(P.largo);
       if (P.largo && mapa && !mapa.base.largo) {

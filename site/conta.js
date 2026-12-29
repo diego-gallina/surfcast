@@ -3,7 +3,7 @@
 import { avisos } from './avisos.js?v=mar11';
 import { criaLocal } from './aviso-local.js?v=mar11';
 import { balanco, retrospectiva } from './diario.js?v=mar11';
-import { placarModelos } from './modelos.js?v=mar14';
+import { placarES, placarModelos } from './modelos.js?v=mar15';
 import { $, botao, classe, el, guarda, icone, lembra, n1, poe, rotulo, rumo, tamanho } from './pecas.js';
 
 const TAMANHOS = ['Lisa', 'Canela', 'Joelho', 'Cintura', 'Peito', 'Ombro', 'Cabeça', 'Acima da cabeça'];
@@ -163,6 +163,7 @@ export function ligaConta({ praias, uf, agora, previsto, previsao, repo, aoMudar
     const p = placar?.[praia];
     const metodo = () => abre('Placar dos modelos',
       el('h3', {}, nome(praia)),
+      uf(praia) === 'ES' ? placarES(p?.mix_es) : null,
       placarModelos(p?.modelos),
       p?.n >= 10 ? el('p', {}, balanco(nome(praia), p)) : null,
       p?.n >= 10 ? el('p', {}, `Acima do previsto · ${p.acima} de ${p.n}. Abaixo · ${p.abaixo} de ${p.n}.`) : null,

@@ -64,7 +64,10 @@ def compara(p, mar, alternativas, alc, cfg):
             continue
         a = alc["praias"][x["id"]]
         alcance = Alcance(alc["periodos"], a["tabela"])
-        cm = {CHAVES[base]: [round(100*h) if h is not None and 0 <= h < 9 else None for h in x["hb"]]}
+        # No ES a série publicada pode ser o conjunto. O placar mantém o MFWAM puro.
+        cm = dict(x.get("modelos_cm", {}))
+        if CHAVES[base] not in cm:
+            cm[CHAVES[base]] = [round(100*h) if h is not None and 0 <= h < 9 else None for h in x["hb"]]
         for modelo, pontos in alternativas.items():
             if modelo == base or not pontos[k]:
                 continue

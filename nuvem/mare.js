@@ -1,6 +1,9 @@
 import { gera, envia } from './push.js';
 import { MODELOS, Recusa } from './livro.js';
 
+const cmValido = v => Number.isInteger(v) && v >= 0 && v < 900;
+const semana = v => Array.isArray(v) && v.length === 98;
+
 export function rodada(p, agora) {
   const data = new Date(agora + 21*36e5).toISOString().slice(0,10);
   const d = p.dias.findIndex(x => x.data === data);
@@ -8,9 +11,19 @@ export function rodada(p, agora) {
   if (d < 0 || !(Math.abs(agora - gerado) < 24*36e5)) return null;
   const naVespera = gerado <= agora && new Date(gerado + 21*36e5).toISOString().slice(0,10) === data;
   const confere = naVespera && !p.ondas?.velho && !p.vento?.velho;
+  const es = new Set(Array.isArray(p.regioes) ? p.regioes.filter(g => g.uf === 'ES').map(g => g.id) : []);
   return {data, praias:p.praias.map(x => {
     const ondas = confere ? x.hb.slice(14*d,14*d+14) : [];
     const praia = {id:x.id,nome:x.nome,j:x.dias[d],ondas};
+    // A dupla depende só do que foi publicado no ES e do MFWAM original daquela hora.
+    // Uma reserva em outro pico não invalida este. Sem o mix, não entra nem como empate.
+    const base = x.modelos_cm?.mfwam;
+    if (confere && d === 1 && es.has(x.regiao) && !x.fonte_ondas && semana(base) && semana(x.mix_es_cm)) {
+      praia.mix_es = ondas.flatMap((h,i) => {
+        const j = 14*d+i, mix = x.mix_es_cm[j];
+        return cmValido(base[j]) && cmValido(mix) && h === mix/100 ? [[5+i,base[j]/100,h]] : [];
+      });
+    }
     const series = p.comparacao?.data === data && p.comparacao.praias?.[x.id];
     if (confere && series && MODELOS.every(m => Array.isArray(series[m]) && series[m].length === 14)) {
       praia.modelos = ondas.flatMap((h,i) => {
@@ -94,7 +107,13 @@ export class Mare {
       // Hoje e os 89 dias anteriores, mais os palpites de amanhã. Uma gravação por
       // praia. Nunca completa ou muda uma hora já registrada numa execução anterior.
       l.sql.exec("DELETE FROM modelos_vespera WHERE data < date(?, '-90 days')", r.data);
+      l.sql.exec("DELETE FROM mix_es_vespera WHERE data < date(?, '-90 days')", r.data);
       for (const p of r.praias) {
+        if (p.mix_es?.length) l.sql.exec(`INSERT OR IGNORE INTO mix_es_vespera
+          SELECT ?,?,json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]')
+          FROM json_each(?) WHERE NOT EXISTS (
+            SELECT 1 FROM vespera WHERE data=? AND praia=? AND hora=json_extract(value,'$[0]'))`,
+          r.data,p.id,JSON.stringify(p.mix_es),r.data,p.id);
         if (p.modelos?.length) l.sql.exec(`INSERT OR IGNORE INTO modelos_vespera
           SELECT ?,?,json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),
             json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]'),json_extract(value,'$[6]')

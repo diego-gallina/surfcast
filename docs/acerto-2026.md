@@ -4,7 +4,18 @@
 
 O MFWAM teve o menor erro entre os modelos individuais no teste em mar aberto. A média simples dos três modelos da praia piorou o resultado. Dar mais peso ao MFWAM ajudou no ES e atrapalhou em SP. A vantagem geral da mistura foi pequena e pode ser acaso.
 
-O [site](https://surf.dgo.fi/) já usa o desacordo pra limitar a confiança. A nota e os avisos mantêm a referência atual enquanto o placar mede a série na quebra. Dois picos que dividem uma célula no oceano podem receber ondas bem diferentes.
+O [site](https://surf.dgo.fi/) passou a usar a mistura de menor erro histórico no ES em 29/12, com acompanhamento em separado. Em SP a nota e os avisos mantêm a conta original. Dois picos que dividem uma célula no oceano podem receber ondas bem diferentes.
+
+## Como a mudança chega à praia
+
+Na célula comum de 0,25° e na mesma hora, calculamos a altura significativa em mar aberto com 50% MFWAM, 30% GFS e 20% ECMWF. Dividimos essa altura pela do MFWAM da própria célula. Esse fator multiplica as alturas dos trens do MFWAM no ponto costeiro de maior resolução antes de aplicar o fundo e a direção da praia. Assim, se a mistura aumenta em 5% a altura em mar aberto, os trens crescem 5% na entrada do cálculo. A série na quebra responde de acordo com a física daquele pico.
+
+Os períodos, direções, vento e maré seguem o método anterior. Sem o trio na mesma hora, com altura de referência até 5 cm, fator acima de 2 ou fonte reserva, a conta anterior vale naquela hora. Toda previsão passa pela mesma validação. A comparação experimental 80/20 soma duas estimativas já calculadas na quebra e segue fora da nota.
+
+**Duas verificações acompanham o resultado.**
+
+- Toda segunda às 12h37 de Brasília, o [monitor semanal](https://github.com/diego-gallina/surfcast/actions/workflows/monitor-ondas.yml) avalia o mix fixo de mar aberto contra o MFWAM com as previsões de 24 h e os satélites, separando os estados. Usa até 28 dias a partir de 30/12/2026, com oito dias de atraso. A primeira segunda com datas elegíveis é 11/01/2027. As janelas se sobrepõem. O resumo e o arquivo JSON trazem o erro e a cobertura, sem ajuste automático dos pesos.
+- Na praia, o placar **Mix ES × MFWAM** compara a série publicada com o cálculo original congelado na mesma hora, pico e véspera. Guarda os pares mesmo quando faltar GWAM. Horas sem a combinação real ficam fora. O histórico diário também registra os dois valores em centímetros às 6h, 9h, 12h e 16h. A melhora na quebra e nos horizontes além de 24 horas ainda precisa ser medida.
 
 ## Ondas em mar aberto
 
@@ -55,7 +66,7 @@ A menor diferença entre as duas misturas no conjunto foi de 0,02 cm. Com tão p
 2. Na véspera, o servidor salva os três modelos, média, mediana e mix 80/20 pra cada hora das 5h às 18h de Brasília. Dados reaproveitados de rodadas antigas e trios incompletos ficam fora da disputa. Uma previsão salva nunca recebe correções retroativas.
 3. A comparação usa o mesmo relato público no mesmo pico, data e hora pros seis candidatos. Vale o último relato elegível por pessoa, pico e dia. Relatos privados, apagados ou ocultos ficam de fora.
 4. Em **Relatos → Placar dos modelos**, o erro é a distância entre faixas de tamanho. Prever cintura quando a pessoa viu joelho custa uma faixa. Fazemos a média por dia e depois a média dos dias. Um sábado lotado pesa o mesmo que uma terça. O placar também exibe acertos exatos sobre o total de relatos.
-5. O placar abre após dez dias distintos com pares completos nos últimos 90 dias. É uma leitura inicial. Pra trocar a fonte da nota vale exigir repetição em semanas futuras e em condições diferentes. Relatos são subjetivos e a previsão publicada pode influenciar as respostas.
+5. Cada placar abre após dez dias distintos com pares completos nos últimos 90 dias. É uma leitura inicial. Relatos são subjetivos e a previsão publicada pode influenciar as respostas.
 
 ## Vento com 24 h de antecedência
 

@@ -5,7 +5,9 @@ export const PRAZO = 90 * DIA; // quanto dura uma entrada
 export const POR_DIA = 12;     // relatos por pessoa em 24 horas
 const SOME = 3;                // denúncias que escondem um relato até a dona ou o dono do site rever
 export const MODELOS = ['mfwam', 'gfs', 'gwam', 'media', 'mediana', 'mix'];
-// A previsão publicada e os seis candidatos passam pela mesma régua.
+// A comparação do ES tem amostra própria. O MFWAM pode ter mais pares aqui que no grupo de seis.
+const COLUNAS = [...MODELOS, 'base_es', 'mix_es'];
+// A previsão publicada, os seis candidatos e a dupla do ES passam pela mesma régua.
 const limites = [0.3, 0.5, 0.75, 1.1, 1.45, 1.65, 2];
 const faixa = coluna => `CASE ${limites.map((v,i) => `WHEN ${coluna}<${v} THEN ${i}`).join(' ')} ELSE 7 END`;
 
@@ -19,6 +21,7 @@ export class Livro {
       'CREATE TABLE IF NOT EXISTS privados (relato INTEGER PRIMARY KEY)',
       'CREATE TABLE IF NOT EXISTS vespera (data TEXT, praia TEXT, hora INTEGER, hb REAL, PRIMARY KEY(data,praia,hora))',
       'CREATE TABLE IF NOT EXISTS modelos_vespera (data TEXT, praia TEXT, hora INTEGER, mfwam REAL NOT NULL, gfs REAL NOT NULL, gwam REAL NOT NULL, media REAL NOT NULL, mediana REAL NOT NULL, mix REAL NOT NULL, PRIMARY KEY(data,praia,hora))',
+      'CREATE TABLE IF NOT EXISTS mix_es_vespera (data TEXT, praia TEXT, hora INTEGER, mfwam REAL NOT NULL, mix_es REAL NOT NULL, PRIMARY KEY(data,praia,hora))',
       'CREATE TABLE IF NOT EXISTS avisos (destino TEXT PRIMARY KEY, pessoa TEXT, inscricao TEXT, picos TEXT, nota REAL, teste INTEGER DEFAULT 0, enviado TEXT, fila TEXT, tentativas INTEGER DEFAULT 0)',
       'CREATE TABLE IF NOT EXISTS pessoas (id TEXT PRIMARY KEY, nome TEXT NOT NULL, dono INTEGER NOT NULL DEFAULT 0, favoritas TEXT NOT NULL DEFAULT \'[]\', desde INTEGER NOT NULL)',
       'CREATE TABLE IF NOT EXISTS entradas (chave TEXT PRIMARY KEY, pessoa TEXT NOT NULL, ate INTEGER NOT NULL)',
@@ -104,24 +107,29 @@ export class Livro {
         AND (SELECT COUNT(*) FROM denuncias WHERE relato=r.id)<?),
       erros AS (
         SELECT praia,data,observada,prevista, ${MODELOS.map(m =>
-          `CASE WHEN v.hora IS NOT NULL THEN ABS(observada - ${faixa('v.' + m)}) END AS ${m}`).join(',')}
+          `CASE WHEN v.hora IS NOT NULL THEN ABS(observada - ${faixa('v.' + m)}) END AS ${m}`).join(',')},
+          CASE WHEN e.hora IS NOT NULL THEN ABS(observada - ${faixa('e.mfwam')}) END AS base_es,
+          CASE WHEN e.hora IS NOT NULL THEN ABS(observada - ${faixa('e.mix_es')}) END AS mix_es
         FROM observacoes LEFT JOIN modelos_vespera v USING(praia,data,hora)
+        LEFT JOIN mix_es_vespera e USING(praia,data,hora)
         WHERE pos=1 AND observada IS NOT NULL),
       por_dia AS (
-        SELECT praia,data,COUNT(*) AS n,COUNT(mfwam) AS pares,
+        SELECT praia,data,COUNT(*) AS n,COUNT(mfwam) AS pares,COUNT(base_es) AS pares_es,
           SUM(observada=prevista) AS iguais, SUM(observada>prevista) AS acima, SUM(observada<prevista) AS abaixo,
-          ${MODELOS.map(m => `SUM(${m}=0) AS certos_${m}, AVG(${m}) AS erro_${m}`).join(',')}
+          ${COLUNAS.map(m => `SUM(${m}=0) AS certos_${m}, AVG(${m}) AS erro_${m}`).join(',')}
         FROM erros GROUP BY praia,data)
       SELECT praia,SUM(n) AS n,COUNT(*) AS dias,SUM(iguais) AS iguais,SUM(acima) AS acima,SUM(abaixo) AS abaixo,
-        SUM(pares) AS pares,SUM(pares>0) AS datas,
-        ${MODELOS.map(m => `SUM(certos_${m}) AS certos_${m}, AVG(erro_${m}) AS erro_${m}`).join(',')}
+        SUM(pares) AS pares,SUM(pares>0) AS datas,SUM(pares_es) AS pares_es,SUM(pares_es>0) AS datas_es,
+        ${COLUNAS.map(m => `SUM(certos_${m}) AS certos_${m}, AVG(erro_${m}) AS erro_${m}`).join(',')}
       FROM por_dia GROUP BY praia`, inicio, hoje, SOME);
     return Object.fromEntries(linhas.map(({ praia,n,dias,iguais,acima,abaixo,pares,datas,...r }) => {
       const medidas = { n,dias,iguais,acima,abaixo };
-      if (pares) medidas.modelos = { n:pares, dias:datas };
       // Cada dia pesa igual no erro, mesmo quando muita gente surfa no mesmo sábado.
-      if (datas >= 10) medidas.modelos.resultados = Object.fromEntries(MODELOS.map(m =>
-        [m, { iguais:r['certos_'+m], erro:r['erro_'+m] }]));
+      const resultado = m => ({ iguais:r['certos_'+m], erro:r['erro_'+m] });
+      if (pares) medidas.modelos = { n:pares, dias:datas };
+      if (datas >= 10) medidas.modelos.resultados = Object.fromEntries(MODELOS.map(m => [m, resultado(m)]));
+      if (r.pares_es) medidas.mix_es = { n:r.pares_es, dias:r.datas_es };
+      if (r.datas_es >= 10) medidas.mix_es.resultados = { mfwam:resultado('base_es'), mix_es:resultado('mix_es') };
       return [praia, medidas];
     }));
   }

@@ -5,7 +5,7 @@ from io import BytesIO
 
 import pytest
 
-from surfcast import fontes
+from surfcast import fontes, mistura, gerar, cruzar
 from surfcast.fontes import LOCAL, FonteFora
 from surfcast.gerar import DIAS, LARGO, POR_DIA, cameras, confere, janela, le, monta, percentil, pontos_de_busca, resumo_historico
 
@@ -25,6 +25,64 @@ def ar(kmh=10.0, d=300.0):
     n = len(H)
     p = {"kmh": [kmh] * n, "dir": [d] * n, "rajada": [None] * n, "ar": [24.0] * n, "chuva": [0.0] * n, "desacordo": [1.0] * n}
     return {"fonte": "teste", "horas": H, "pontos": [p] * len(PRAIAS)}
+
+
+def test_mix_es_fisica_nota_janela_e_placar_sem_mudar_sp(monkeypatch):
+    onda = pontos_de_busca()[0]
+    reserva = {tuple(k):{(a,b):h for a,b,h in ops} for k,ops in le("grade_reserva.json")}
+    bruto = mar(h=1.)
+    bruto["pontos"] = [{**pm, "modelo":fontes.MFWAM} for pm in bruto["pontos"]]
+    v = ar()
+    original = monta(AGORA, bruto, v)
+    def busca(url, params, tentativas):
+        assert params["models"] == "meteofrance_wave,ncep_gfswave025,ecmwf_wam025"
+        assert params["cell_selection"] == "nearest" and params["forecast_days"] == 8
+        coords = list(zip(map(float, params["latitude"].split(",")), map(float, params["longitude"].split(","))))
+        assert len(coords) == len(set(coords)) and all(lat > -22 for lat,_ in coords)
+        campos = ["wave_height_"+modelo for modelo in mistura.MODELOS]
+        return [{"latitude":lat,"longitude":lon,"utc_offset_seconds":-10800,
+                 "hourly_units":dict.fromkeys(campos,"m"),
+                 "hourly":{"time":H, campos[0]:[2.]*len(H), campos[1]:[3.]*len(H),
+                           campos[2]:[None if i == 5 else 2.5 for i in range(len(H))]}} for lat, lon in coords]
+    monkeypatch.setattr(fontes, "busca", busca)
+    p = gerar.com_mistura(AGORA, bruto, v, None, onda, reserva)
+    assert p["estados"]["SP"] == original["estados"]["SP"]
+    assert p["ondas"]["mix_es"]["praias"] == 28
+    assert p["ondas"]["mix_es"]["horas"] == 28 * 97
+    assert "rodada" not in p["ondas"]
+    assert len(resumo_historico(p)["mix_es"]) == 28
+    espera = monta(AGORA, mar(h=1.2), v)  # (0,5*2 + 0,3*3 + 0,2*2,5)/2
+    for x, antes, corrigida in zip(p["praias"], original["praias"], espera["praias"]):
+        if x["regiao"] == "baixada":
+            assert x == antes and p["nos"][x["no"]] == original["nos"][x["no"]]
+            continue
+        assert x["mix_es_cm"][0] is None and x["hb"][0] == antes["hb"][0]
+        assert x["modelos_cm"]["mfwam"] == [round(100*h) for h in antes["hb"]]
+        assert x["mix_es_cm"][1:] == [round(100*h) for h in x["hb"][1:]]
+        for k in ("hb","nota","dir","tp","kmh"):
+            assert x[k][1:] == corrigida[k][1:]
+        assert x["dias"][1:] == corrigida["dias"][1:]
+    assert all(pm["total"][8] == pm["trens"][0]["h"][8] == 1. for pm in bruto["pontos"])
+    alt = {m:bruto["pontos"] for m in (fontes.GFS, fontes.GWAM)}
+    cruzar.compara(p, bruto, alt, le("alcance.json"), le("praias.json"))
+    for x, antes in zip(p["praias"], original["praias"]):
+        assert p["comparacao"]["praias"][x["id"]]["mfwam"] == antes["hb"][14:28]
+
+
+def test_mix_es_protege_a_fonte_anterior(monkeypatch):
+    onda, v, bruto = pontos_de_busca()[0], ar(), mar()
+    bruto["pontos"] = [{**pm,"modelo":fontes.MFWAM} for pm in bruto["pontos"]]
+    def falha(*args):
+        raise FonteFora("ECMWF fora")
+    monkeypatch.setattr(mistura, "consulta", falha)
+    p = gerar.com_mistura(AGORA, bruto, v, None, onda, dict.fromkeys(onda, {}))
+    assert p == monta(AGORA, bruto, v)
+    assert mistura.ajusta({**bruto,"velho":True},p,onda,{})[1] == {}
+    assert mistura.razao(1, 2, 1) == pytest.approx(1.3)
+    for invalido in (None, 0, .01, float("inf"), -1, float("nan"), 40, "1"):
+        assert mistura.razao(invalido, 1, 1) is None
+    assert mistura.razao(1, None, 1) is None and mistura.razao(1, 1, None) is None
+    assert mistura.razao(.1, 6, 1) is None
 
 
 def test_previsao_completa_e_serializavel():

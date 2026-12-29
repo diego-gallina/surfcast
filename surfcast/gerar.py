@@ -6,7 +6,7 @@ import math
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import fontes, texto, cruzar
+from . import fontes, texto, cruzar, mistura
 from .fontes import LOCAL
 from .mare import Mare
 from .nota import avalia, mare as gosto_mare, rotulo
@@ -208,6 +208,9 @@ def resumo_historico(p: dict) -> dict:
     idx = [d * POR_DIA + h - PRIMEIRA for d in range(4) for h in (6, 9, 12, 16)]
     return {"gerado_em": p["gerado_em"], "vento": p["vento"]["fonte"], "ondas": p["ondas"],
             "reservas": {x["id"]: x["fonte_ondas"] for x in p["praias"] if "fonte_ondas" in x},
+            "mix_es": {x["id"]: {"mfwam_cm": [x["modelos_cm"]["mfwam"][i] for i in idx],
+                                  "publicado_cm": [x["mix_es_cm"][i] for i in idx]}
+                       for x in p["praias"] if "mix_es_cm" in x},
             "horas": [6, 9, 12, 16], "de": p["dias"][0]["data"],
             "praias": {x["id"]: {c: [x[c][i] for i in idx] for c in ("hb", "tpd", "dir", "nota", "kmh", "vdir")} for x in p["praias"]}}
 
@@ -241,6 +244,26 @@ def cameras(p: dict) -> None:
             x["camera"] = {k: v for k, v in c.items() if k != "video"}
 
 
+def com_mistura(agora, mar, ar, largo, onda, reserva):
+    # O original passa pela mesma barreira e fica disponível caso a consulta adicional falhe.
+    original = monta(agora, mar, ar, largo)
+    confere(original)
+    if mar.get("velho"):
+        return original
+    try:
+        novo, fatores = mistura.ajusta(mar, original, onda, reserva)
+        if not fatores:
+            print("::warning::Mix ES sem trios válidos. Mantida a previsão original.")
+            return original
+        p = monta(agora, novo, ar, largo)
+        confere(p)
+        mistura.identifica(p, original, mar["horas"], fatores)
+        return p
+    except (fontes.FonteFora, ValueError, TypeError, KeyError, IndexError, ArithmeticError, AttributeError) as e:
+        print(f"::warning::Mix ES indisponível. Mantida a previsão original: {e}")
+        return original
+
+
 def principal(agora: datetime | None = None) -> dict:
     agora = agora or datetime.now(LOCAL)
     onda, vento = pontos_de_busca()
@@ -256,8 +279,7 @@ def principal(agora: datetime | None = None) -> dict:
     except fontes.FonteFora as e:
         print(f"  {e}")
         largo = None
-    p = monta(agora, mar, ar, largo)
-    confere(p)
+    p = com_mistura(agora, mar, ar, largo, onda, reserva)
     if not mar.get("velho"):
         try:
             alternativas = rodada.alternativas(onda, reserva, mar)
