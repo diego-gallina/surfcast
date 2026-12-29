@@ -1,4 +1,6 @@
 from datetime import datetime
+from io import BytesIO
+from urllib.error import URLError
 
 import pytest
 
@@ -23,6 +25,21 @@ def test_confianca_da_janela_na_quebra():
     assert not cruzar.divergem(cm, 0, 0)
     cm["gfs"][1] = None
     assert not cruzar.divergem(cm, 0, 3)
+
+
+def test_grade_repete_conexao_interrompida_sem_repedir_a_outra_fonte(monkeypatch):
+    chamadas, pausas = [], []
+    def abre(pedido, **opcoes):
+        chamadas.append(pedido.full_url)
+        if len(chamadas) < 3:
+            raise URLError("The handshake operation timed out")
+        return BytesIO(b'[{"latitude":-20.5,"longitude":-40,"hourly":{}}]')
+    monkeypatch.setattr(f.urllib.request, "urlopen", abre)
+    monkeypatch.setattr(f.time, "sleep", pausas.append)
+    p = (-20.5, -40.)
+    assert p in rodada._reservas(f.GWAM, {p}, ["05:00"]*192)
+    assert pausas == [4., 8.]
+    assert len(set(chamadas)) == 1 and f.GWAM in chamadas[0]
 
 
 def test_alternativas_so_consultam_cada_grade_uma_vez(monkeypatch):

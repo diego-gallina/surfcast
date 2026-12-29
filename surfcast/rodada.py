@@ -17,7 +17,7 @@ def _reservas(modelo, locais, horas):
     extras = ["swell_wave_peak_period", "wind_wave_peak_period"] if modelo == f.GWAM else []
     dados = f._lista(f.busca(f.MARINHA, {**f._pontos(sorted(locais)), "timezone": "America/Sao_Paulo",
                        "forecast_days": len(horas) // 24, "cell_selection": "nearest",
-                       "hourly": ",".join(f.CAMPOS_MAR + extras), "models": modelo}, 1))
+                       "hourly": ",".join(f.CAMPOS_MAR + extras), "models": modelo}, 3))
     resultado = {}
     for d in dados:
         q = (round(d["latitude"], 4), round(d["longitude"], 4))
