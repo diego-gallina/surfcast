@@ -6,7 +6,7 @@ on:
     - cron: "13 7,13,19 * * *"
   workflow_dispatch:
   push:
-    paths: [ "surfcast/**", "dados/praias.json", "dados/alcance.json", "dados/grade_ondas.json", "dados/mares/**", "dados/clima.json", ".github/workflows/previsao.yml"]
+    paths: [ "surfcast/**", "dados/praias.json", "dados/alcance.json", "dados/grade_ondas.json", "dados/grade_reserva.json", "dados/mares/**", "dados/clima.json", ".github/workflows/previsao.yml"]
 
 concurrency:
   group: previsao
@@ -21,7 +21,8 @@ jobs:
     # um push em outro ramo não mexe na previsão publicada; o agendamento já roda só no principal
     if: github.event_name != 'push' || github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Só a rota direta de emergência da NOAA espera 10 s entre cada recorte.
+    timeout-minutes: 30
     outputs:
       pages: ${{ steps.pages.outputs.tipo }}
     steps:

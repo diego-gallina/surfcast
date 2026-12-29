@@ -71,7 +71,7 @@ class Alcance:
 
 
 def periodos_de_pico(trens: list[dict], periodo_total: float | None) -> None:
-    """Preenche o período de pico (Tp) de cada trem, que o modelo não publica.
+    """Usa o período de pico (Tp) publicado pelo GWAM ou estima a partir das médias.
 
     O modelo dá o período médio de cada trem e o período de energia do mar todo. A razão entre
     este e a média dos trens corrige a definição, hora a hora; o fator 1,02 fecha com a boia
@@ -84,7 +84,7 @@ def periodos_de_pico(trens: list[dict], periodo_total: float | None) -> None:
     c = periodo_total / media if periodo_total and media > 0 else 1.25
     c = min(1.5, max(1.0, c))
     for t in trens:
-        t["tp"] = 1.02 * c * t["t"]
+        t["tp"] = t.get("tp_fonte") or 1.02 * c * t["t"]
 
 
 def surfavel(tp: float) -> float:

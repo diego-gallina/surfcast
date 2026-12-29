@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate as espera } from 'node:timers/promises';
-import { primeiraPrevisao, intervalo } from '../site/app.js';
+import { primeiraPrevisao, intervalo, mostraFontes } from '../site/app.js';
 
 const hoje = '2026-12-29', agora = Date.parse(hoje + 'T07:00-03:00');
 const resposta = (...datas) => ({ ok: true, json: async () => ({ dias: datas.map(data => ({ data })) }) });
@@ -72,4 +72,30 @@ test('sem hoje, tenta de novo em dois minutos e espera a aba ficar visível', { 
   doc.dispatchEvent(new Event('visibilitychange'));
   assert.equal((await carregando).selecao.hoje, 0);
   assert.equal(chamadas(), 3);
+});
+
+test('distingue a reserva no pico de uma busca antiga do mapa e limpa os avisos na rodada seguinte', t => {
+  const { doc } = aba(t, async () => {});
+  const campo = doc.getElementById;
+  doc.createElement = tag => ({
+    tag, setAttribute(k, v) { this[k] = v; }, append(...filhos) { this.textContent = filhos.join(''); }
+  });
+  for (const id of ['fonte-ondas', 'fonte-vento', 'fonte-largo']) {
+    campo(id).replaceChildren = function (...filhos) {
+      this.links = filhos.filter(f => f.tag === 'a').map(f => f.href);
+      this.textContent = filhos.map(f => f.textContent ?? f).join('');
+    };
+  }
+  const fonte = 'GFS Wave da NOAA via NOMADS';
+  mostraFontes({ ondas: { fonte, reserva: true }, vento: { fonte: 'MET Norway' },
+    largo: { fonte: 'GWAM do DWD via Open-Meteo', velho: true } });
+  assert.equal(campo('fonte-ondas').textContent, fonte);
+  assert.deepEqual(campo('fonte-ondas').links, ['https://nomads.ncep.noaa.gov/']);
+  assert.match(campo('fonte-vento').textContent, /MET Norway.*CC BY/);
+  assert.match(campo('fonte-largo').textContent, /GWAM.*busca anterior/);
+  assert.match(campo('reserva-ondas').textContent, /menos detalhe/);
+  mostraFontes({ ondas: {}, vento: { fonte: 'ECMWF via Open-Meteo' } });
+  assert.match(campo('fonte-ondas').textContent, /MFWAM.*Open-Meteo.*CC BY/);
+  assert.equal(campo('fonte-largo').textContent, '');
+  assert.equal(campo('reserva-ondas').textContent, '');
 });

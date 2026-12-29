@@ -211,6 +211,9 @@ function minhas() {
 function cabeca() {
   const p = praia(), j = p.dias[estado.dia], D = P.dias[estado.dia], S = regiao().dias[estado.dia], tem = conta.favoritas().includes(p.id);
   $('t-praia').textContent = `${p.nome}, ${quando(estado.dia).toLowerCase()} ${+D.data.slice(8)}`;
+  const reserva = $('reserva-praia');
+  reserva.hidden = !p.fonte_ondas;
+  reserva.textContent = p.fonte_ondas ? `Neste pico, o modelo reserva (${p.fonte_ondas}) traz menos detalhe perto da areia.` : '';
   $('resumo').textContent = `${p.cidade}. ${j ? `Melhor janela: ${rapido(j)}, nota ${n1(j.nota)} (${j.rotulo.toLowerCase()}). ${j.vento_dia} Sol das ${relogio(S.nasce)} às ${relogio(S.poe)}${D.sizigia ? `, lua ${D.fase}: a maré varia mais` : ''}.` : 'Sem previsão pra esse dia.'}`;
   poe($('acoes'), botao({ class: 'simples', 'data-k': 'favorita', 'aria-pressed': tem }, () => conta.favorita(p.id), icone('estrela', tem), tem ? 'Minha praia' : 'Guardar'),
     mapa ? botao({ class: 'simples', 'data-k': 'perto' }, () => { mapa.aproxima(p); sobe(); }, icone('mapa'), 'Ver de perto no mapa') : null,
@@ -397,10 +400,30 @@ function muda(novo, recalcula = false) {
   if (outraPraia) { abrePraia(estado.praia); conta.praia(estado.praia); } else perto();
 }
 
+// Só os nomes conhecidos viram links. Todos os endereços ficam aqui, fora do JSON.
+const FONTES = new Map([
+  ['Open-Meteo', 'https://open-meteo.com/'], ['MET Norway', 'https://api.met.no/'],
+  ['NOAA', 'https://nomads.ncep.noaa.gov/'], ['DWD', 'https://www.dwd.de/']
+]);
+export function mostraFontes({ ondas, vento, largo }) {
+  const mar = ondas.fonte || 'MFWAM da Météo-France via Open-Meteo';
+  const licenca = new Set(['Open-Meteo', 'MET Norway']);
+  const credito = texto => texto.split(/\b(Open-Meteo|MET Norway|NOAA|DWD)\b/).map(t => {
+    if (!FONTES.has(t)) return t;
+    return el('a', { href: FONTES.get(t) }, t + (licenca.delete(t) ? ' (CC BY 4.0)' : ''));
+  });
+  poe($('fonte-ondas'), ...credito(mar));
+  poe($('fonte-vento'), ...credito(vento.fonte));
+  const outra = largo?.fonte && largo.fonte !== mar;
+  poe($('fonte-largo'), ...(outra ? [el('b', {}, 'Mar aberto'), ' · ', ...credito(largo.fonte), '. '] : []),
+    largo?.velho ? 'O mar aberto no mapa é da busca anterior. ' : null);
+  $('reserva-ondas').textContent = ondas.reserva ? 'Nos picos com modelo reserva, há menos detalhe perto da costa.' : '';
+}
+
 function avisos() {
   const g = new Date(P.gerado_em), horas = (Date.now() - g) / 36e5, f = o => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', ...o }).format(g);
   $('quando').textContent = `Previsão calculada em ${f({ day: 'numeric', month: 'long' })}, às ${f({ hour: '2-digit', minute: '2-digit' }).replace(':', 'h')}.${P.vento.velho || P.ondas.velho ? ' Uma das fontes não respondeu nesta rodada, e parte dos dados é da busca anterior.' : ''}`;
-  $('fonte-vento').textContent = P.vento.fonte;
+  mostraFontes(P);
   const velho = horas >= 24 || P.vento.velho || P.ondas.velho;
   const aviso = $('frescor');
   aviso.hidden = !velho;
@@ -465,7 +488,8 @@ function acompanha() {
       return;
     }
     if (proxima !== P) {
-      P.praias.forEach((p,i) => Object.assign(p, proxima.praias[i]));
+      // O campo opcional desaparece quando a fonte principal volta.
+      P.praias.forEach((p,i) => Object.assign(p, { fonte_ondas: null }, proxima.praias[i]));
       P = { ...proxima, praias:P.praias };
       mapa?.atualizaLargo(P.largo);
       if (P.largo && mapa && !mapa.base.largo) {

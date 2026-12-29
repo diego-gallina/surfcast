@@ -37,10 +37,10 @@ Depois abra http://localhost:8000. O primeiro comando busca os dados e escreve a
 
 ## Como a conta é feita
 
-1. **Mar aberto.** O modelo MFWAM, da Météo-France, separa o mar em até três trens: dois swells e a vaga do vento, cada um com altura, período e direção. Se a grade mudar ou faltar cobertura, a busca tenta pontos próximos no mar, de frente pras praias, com profundidades conferidas na carta. As opções ficam em `dados/grade_ondas.json`. Se não houver opção válida, vale a última busca boa, com aviso no site.
+1. **Mar aberto.** O modelo MFWAM, da Météo-France, separa o mar em até três trens de onda, dois swells e a vaga do vento, cada um com altura, período e direção. Se a grade mudar ou faltar cobertura, a busca tenta pontos próximos no mar, de frente pras praias, com profundidades conferidas na carta. As opções ficam em `dados/grade_ondas.json`.
 2. **Até a praia.** Cada trem é levado por raios que curvam no raso e morrem quando batem em terra. O resultado, por período e direção, fica em `dados/alcance.json`.
 3. **Quebra.** A altura na arrebentação segue Komar e Gaughan (1972). Vaga com menos de 6 s conta cada vez menos, porque mexe o mar mas não dá onda.
-4. **Vento.** Média de ECMWF, GFS e Météo-France, classificada pelo ângulo com a praia. Se a fonte principal recusar, entra a MET Norway.
+4. **Vento.** Média de ECMWF, GFS e Météo-France, classificada pelo ângulo com a praia. Se faltar vento, usamos a MET Norway e a NOAA direta como reservas. Quando a NOAA já veio junto com as ondas, ela entra antes da MET Norway.
 5. **Maré.** Calculada aqui mesmo, com 31 componentes ajustadas às tábuas da Marinha para Barra do Riacho, Tubarão, Ubu e Santos. Do Pontal do Ipiranga para o norte, onde não há tábua, vale a de Barra do Riacho com fator e atraso tirados de um modelo de nível do mar: em Itaúnas a maré é quase o dobro.
 6. **Nota.** Tamanho (4), período (3) e vento (3) somam 10. Onde a preferência de maré é conhecida, ela também entra. A régua é a do ES, usada também em SP: "clássico" sai em cerca de 13 dias por ano em D’Ulé e 3 em Ubu.
 
@@ -89,6 +89,14 @@ python3 ferramentas/alcance.py && python3 ferramentas/grade_ondas.py && python3 
 ```
 
 Para uma praia fora do ES e da Baixada, acrescente antes a costa em `dados/litoral.json` (terra à esquerda da linha, como no OpenStreetMap) e o fundo com `ferramentas/fundo.py`. Para outro porto de maré, baixe a tábua em PDF da Marinha e rode `ferramentas/ajusta_mare.py`.
+
+### Se faltar uma fonte
+
+O MFWAM continua como primeira escolha. Só os pontos que falharam passam às reservas. Primeiro tentamos GFS Wave da NOAA e depois GWAM do DWD pelo [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api). As duas grades têm 0,25°, com menos detalhe perto da costa. A tabela `dados/grade_reserva.json` traz as profundidades e as opções de cada ponto. A cada rodada voltamos a testar a fonte principal.
+
+Se o serviço inteiro cair ou sobrarem pontos sem cobertura, o gerador busca o [GFS Wave direto da NOAA](https://www.nco.ncep.noaa.gov/pmb/products/wave/). É uma rota independente pro mesmo modelo americano. São seis recortes por dia de previsão, de três em três horas, com interpolação entre eles. Os 42 recortes servem pras ondas, pro vento e pro mapa. A [pausa do NOMADS](https://nomads.ncep.noaa.gov/info.php?page=gribfilter) de dez segundos entre consultas acrescenta pelo menos sete minutos à rodada de emergência. Só a falta do desenho em mar aberto não dispara esse download.
+
+A previsão informa a fonte e identifica cada praia em reserva. A confiança fica no máximo em média nas regiões afetadas. Essas reservas ainda não foram aferidas com a boia. Se faltar cobertura mesmo assim, o site sinaliza o uso da última busca válida, aceita por menos de quatro dias e sujeita à conferência da previsão. O histórico diário registra as fontes pra comparar depois.
 
 ## Publicar
 
