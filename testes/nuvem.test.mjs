@@ -5,6 +5,7 @@ import { balanco, retrospectiva } from '../site/diario.js';
 import { atende } from '../nuvem/api.js';
 import { confereGoogle } from '../nuvem/google.js';
 import { Livro, POR_DIA } from '../nuvem/livro.js';
+import { Mare, rodada } from '../nuvem/mare.js';
 
 const CLIENTE = 'teste.apps.googleusercontent.com', CASA = 'https://surf.dgo.fi', AGORA = Date.parse('2026-12-23T18:00:00Z');
 const b64 = x => Buffer.from(typeof x === 'string' ? x : JSON.stringify(x)).toString('base64url');
@@ -18,7 +19,7 @@ async function comprovante(dados = {}, { par: p = doGoogle, cabeca = { alg: 'RS2
 }
 
 function site(admin) {
-  const db = new DatabaseSync(':memory:'), livro = new Livro({ exec(q, ...v) { const s = db.prepare(q), l = /^\s*SELECT/i.test(q) ? s.all(...v) : (s.run(...v), []); return { toArray: () => l }; } });
+  const db = new DatabaseSync(':memory:'), livro = new Livro({ exec(q, ...v) { const l = db.prepare(q).all(...v); return { toArray: () => l }; } });
   const pede = async (metodo, rota, { corpo, biscoito, origem = CASA, agora = AGORA } = {}) => {
     const r = await atende(new Request(`${CASA}/api/${rota}`, { method: metodo, body: corpo && JSON.stringify(corpo), headers: { ...(metodo === 'GET' ? {} : { Origin: origem }), ...(biscoito ? { Cookie: `outro=1; ${biscoito}` } : {}) } }), { livro, praias: new Set(['ule', 'ubu', 'tombo']), cliente: CLIENTE, admin, agora, google: { busca } });
     return { codigo: r.status, ...(await r.json()), novo: r.headers.get('Set-Cookie') };
@@ -242,4 +243,92 @@ test('balanço usa só a véspera, um relato público por pessoa e dia, em 90 di
   livro.apagaPessoa('1');
   assert.equal(livro.acerto(agora).ule.n,9);
   db.close();
+});
+
+function previsao(data, alturas = [.75, 1.1, .5, .78, .75]) {
+  const agora = Date.parse(data+'T03:00Z') - 6*36e5; // 18h da véspera em Brasília
+  const serie = h => Array(14).fill(h);
+  const ule = Object.fromEntries(['mfwam','gfs','gwam','media','mediana'].map((m,i) => [m,serie(alturas[i])]));
+  ule.mix = serie((4*alturas[0]+alturas[1])/5);
+  const p = {gerado_em:new Date(agora-36e5).toISOString(), dias:[{data:'hoje'},{data}],
+    praias:[{id:'ule',nome:'Ulé',dias:[],hb:[...serie(.2),...serie(.75)]}],
+    comparacao:{data,praias:{ule}}};
+  return {agora,p,ule};
+}
+
+test('congela a previsão da véspera e nunca completa uma hora com outro cálculo', async t => {
+  const {livro,db} = site();
+  t.after(()=>db.close());
+  const mare = new Mare(livro,{transactionSync:f=>f()});
+  const {agora,p,ule} = previsao('2027-01-01');
+  ule.gwam[1] = null;
+  ule.gfs[2] = NaN;
+  ule.media[3] = -1;
+  await mare.prepara(rodada(p,agora));
+  const horas = () => livro.todos('SELECT hora FROM modelos_vespera ORDER BY hora').map(r=>r.hora);
+  assert.deepEqual(horas(),[5,9,10,11,12,13,14,15,16,17,18]);
+  assert.equal(livro.um('SELECT hb FROM vespera WHERE hora=5').hb,.75);
+  await mare.prepara(rodada(previsao('2027-01-01',[2,2,2,2,2]).p,agora));
+  assert.equal(horas().length,11);
+  assert.equal(livro.um('SELECT mfwam FROM modelos_vespera WHERE hora=5').mfwam,.75);
+  const prox = previsao('2027-04-01');
+  await mare.prepara(rodada(prox.p,prox.agora));
+  assert.ok(livro.um("SELECT hora FROM modelos_vespera WHERE data='2027-01-01'"));
+  const fim = previsao('2027-04-02');
+  await mare.prepara(rodada(fim.p,fim.agora));
+  assert.equal(livro.um("SELECT hora FROM modelos_vespera WHERE data='2027-01-01'"),undefined);
+});
+
+test('não pontua dados do futuro, do cache ou de outro dia, sem mudar os avisos', () => {
+  const {agora,p} = previsao('2027-01-01');
+  for (const altera of [{gerado_em:new Date(agora+1).toISOString()}, {gerado_em:'2026-12-31T02:59Z'},
+      {ondas:{velho:true}}, {vento:{velho:true}}]) {
+    const praia = rodada({...p,...altera},agora).praias[0];
+    assert.equal(praia.id,'ule');
+    assert.deepEqual(praia.ondas,[]);
+    assert.equal(praia.modelos,undefined);
+  }
+  p.comparacao.data = '2027-01-02';
+  assert.equal(rodada(p,agora).praias[0].modelos,undefined);
+  p.comparacao.data = '2027-01-01';
+  p.comparacao.praias.ule.gfs.pop();
+  assert.equal(rodada(p,agora).praias[0].modelos,undefined);
+});
+
+test('seis candidatos usam só os mesmos relatos elegíveis e o erro pesa cada dia por igual', async t => {
+  const {livro,db,pede} = site();
+  t.after(()=>db.close());
+  const mare = new Mare(livro,{transactionSync:f=>f()});
+  const conta = (pessoa,data,hora,opcoes={})=>livro.conta(pessoa,{...RELATO,data,hora,...opcoes},Date.parse(data));
+  for (let n=1;n<=10;n++) {
+    const data = '2026-12-'+String(n).padStart(2,'0');
+    const {p,ule,agora} = previsao(data);
+    ule.mediana[4]=null;
+    await mare.prepara(rodada(p,agora));
+    conta('1',data,7);
+  }
+  const dia='2026-12-09';
+  conta('1',dia,8,{tamanho:'Cabeça',privado:true});
+  conta('2',dia,7,{tamanho:'Peito'});
+  conta('3',dia,5);
+  conta('3',dia,9); // último relato elegível sem todos os candidatos. Não volta às 5h.
+  conta('4',dia,7);
+  const id = livro.um('SELECT MAX(id) AS id FROM relatos').id;
+  for (const autor of ['a','b','c']) livro.marca('denuncias',{id:autor},id);
+  const antes = await pede('GET','acerto',{agora:Date.parse('2026-12-10T02:59Z')});
+  assert.deepEqual(antes.ule.modelos,{n:10,dias:9});
+  const depois = await pede('GET','acerto');
+  assert.equal(depois.ule.n,12);
+  const {n,dias,resultados} = depois.ule.modelos;
+  assert.equal(n,11);
+  assert.equal(dias,10);
+  // Um dos dois relatos do dia 9 erra por uma faixa. Os demais dias acertam.
+  assert.deepEqual(resultados.mfwam,{iguais:10,erro:.05});
+  assert.deepEqual(resultados.gfs,{iguais:1,erro:.95});
+  assert.deepEqual(resultados.gwam,{iguais:0,erro:1.05});
+  assert.deepEqual(resultados.media,resultados.mfwam);
+  assert.deepEqual(resultados.mix,resultados.mfwam);
+  assert.deepEqual(resultados.mediana,resultados.mfwam);
+  livro.apagaPessoa('1');
+  assert.deepEqual(livro.acerto(AGORA).ule.modelos,{n:1,dias:1});
 });

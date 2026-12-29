@@ -1,11 +1,26 @@
 import { gera, envia } from './push.js';
-import { Recusa } from './livro.js';
+import { MODELOS, Recusa } from './livro.js';
 
 export function rodada(p, agora) {
   const data = new Date(agora + 21*36e5).toISOString().slice(0,10);
   const d = p.dias.findIndex(x => x.data === data);
-  if (d < 0 || !(Math.abs(agora - Date.parse(p.gerado_em)) < 24*36e5)) return null;
-  return {data, praias:p.praias.map(x => ({id:x.id,nome:x.nome,j:x.dias[d],ondas:x.hb.slice(14*d,14*d+14)}))};
+  const gerado = Date.parse(p.gerado_em);
+  if (d < 0 || !(Math.abs(agora - gerado) < 24*36e5)) return null;
+  const naVespera = gerado <= agora && new Date(gerado + 21*36e5).toISOString().slice(0,10) === data;
+  const confere = naVespera && !p.ondas?.velho && !p.vento?.velho;
+  return {data, praias:p.praias.map(x => {
+    const ondas = confere ? x.hb.slice(14*d,14*d+14) : [];
+    const praia = {id:x.id,nome:x.nome,j:x.dias[d],ondas};
+    const series = p.comparacao?.data === data && p.comparacao.praias?.[x.id];
+    if (confere && series && MODELOS.every(m => Array.isArray(series[m]) && series[m].length === 14)) {
+      praia.modelos = ondas.flatMap((h,i) => {
+        const alturas = MODELOS.map(m => series[m][i]);
+        return Number.isFinite(h) && alturas.every(a => Number.isFinite(a) && a >= 0 && a < 9)
+          ? [[5+i,...alturas]] : [];
+      });
+    }
+    return praia;
+  })};
 }
 export function escolhe(r, ids, nota) {
   const opcoes = r.praias.filter(p => ids.includes(p.id) && p.j && p.j.nota >= nota)
@@ -76,9 +91,20 @@ export class Mare {
     this.storage.transactionSync(()=>{
       const dados={data:r.data,praias:r.praias.map(({id,nome,j})=>({id,nome,j}))};
       l.sql.exec('INSERT OR REPLACE INTO rodada_avisos VALUES(1,?)',JSON.stringify(dados));
-      for (const p of r.praias) p.ondas.forEach((h,i)=>{
-        if (Number.isFinite(h)) l.sql.exec('INSERT OR IGNORE INTO vespera VALUES(?,?,?,?)',r.data,p.id,5+i,h);
-      });
+      // Hoje e os 89 dias anteriores, mais os palpites de amanhã. Uma gravação por
+      // praia. Nunca completa ou muda uma hora já registrada numa execução anterior.
+      l.sql.exec("DELETE FROM modelos_vespera WHERE data < date(?, '-90 days')", r.data);
+      for (const p of r.praias) {
+        if (p.modelos?.length) l.sql.exec(`INSERT OR IGNORE INTO modelos_vespera
+          SELECT ?,?,json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),
+            json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]'),json_extract(value,'$[6]')
+          FROM json_each(?) WHERE NOT EXISTS (
+            SELECT 1 FROM vespera WHERE data=? AND praia=? AND hora=json_extract(value,'$[0]'))`,
+          r.data,p.id,JSON.stringify(p.modelos),r.data,p.id);
+        p.ondas.forEach((h,i)=>{
+          if (Number.isFinite(h)) l.sql.exec('INSERT OR IGNORE INTO vespera VALUES(?,?,?,?)',r.data,p.id,5+i,h);
+        });
+      }
       for (const a of l.todos('SELECT destino,picos,nota FROM avisos WHERE enviado IS NULL OR enviado<>?',r.data)) {
         const msg=escolhe(r,JSON.parse(a.picos),a.nota);
         l.sql.exec('UPDATE avisos SET fila=?,tentativas=0 WHERE destino=?',msg?JSON.stringify(msg):null,a.destino);

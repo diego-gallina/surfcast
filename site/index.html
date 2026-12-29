@@ -21,7 +21,7 @@
 <link rel="preload" href="fontes/caprasimo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="dados/previsao.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-<link rel="stylesheet" href="estilo.css?v=mar11">
+<link rel="stylesheet" href="estilo.css?v=mar14">
 </head>
 <body>
 <header class="barra">
@@ -126,6 +126,7 @@
         <p id="leitura" aria-live="polite"></p>
         <button type="button" id="depois" aria-label="Próxima hora">›</button>
       </div>
+      <details id="cruzamento" hidden><summary></summary><div></div></details>
       <div id="grafico"></div>
       <details><summary>Ver em tabela</summary><div class="rolagem"><table id="tabela" class="dados"></table></div></details>
     </div>
@@ -182,6 +183,6 @@
   <p>Feito pra surfe. Não use pra navegar, e olhe o mar antes de entrar. <a href="privacidade.html">Privacidade</a>.</p>
 </footer>
 <dialog id="caixa"></dialog>
-<script type="module" src="app.js?v=mar13"></script>
+<script type="module" src="app.js?v=mar14"></script>
 </body>
 </html>

@@ -6,11 +6,11 @@ import math
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import fontes, texto
+from . import fontes, texto, cruzar
 from .fontes import LOCAL
 from .mare import Mare
 from .nota import avalia, mare as gosto_mare, rotulo
-from .onda import Alcance, na_praia
+from .onda import Alcance
 from .rodada import Rodada
 from .sol import lua, nasce_poe
 
@@ -136,10 +136,7 @@ def monta(agora: datetime, mar: dict, ar: dict, largo: dict | None = None) -> di
         chega = [[] for _ in pm["trens"]]
         maximo, lista = {}, []
         for i, t in enumerate(chave):
-            trens = [{"h": em(x["h"], im, t), "t": em(x["t"], im, t), "dir": em(x["dir"], im, t),
-                      "tp_fonte": em(x.get("tp", []), im, t), "id": j} for j, x in enumerate(pm["trens"])]
-            tem = any(x["h"] is not None for x in trens)
-            r = na_praia(trens, em(pm["periodo"], im, t), alcance, pm.get("prof") or a["prof_ponto"], c.get("fator", 1)) if tem else {"hb": None, "tp": None, "dir": None, "trens": []}
+            r = cruzar.na_hora(pm, im.get(t), alcance, a["prof_ponto"], c.get("fator", 1))
             kmh, vd = em(pv["kmh"], iv, t), em(pv["dir"], iv, t)
             qm = gosto_mare(m["nivel"][i], m["enche"][i], c.get("mare"))
             n = avalia(r["hb"], r["tp"], kmh, vd, a["olha"], qm) if r["hb"] is not None else {"nota": None}
@@ -251,7 +248,8 @@ def principal(agora: datetime | None = None) -> dict:
     def grade(nome):
         return {tuple(p): {(lat, lon): h for lat, lon, h in opcoes} for p, opcoes in le(nome)}
     rodada = Rodada(agora, DIAS, LARGO)
-    mar, _ = fontes.com_memoria("ondas", [lambda: rodada.ondas(onda, grade("grade_ondas.json"), grade("grade_reserva.json"))], pasta, agora)
+    reserva = grade("grade_reserva.json")
+    mar, _ = fontes.com_memoria("ondas", [lambda: rodada.ondas(onda, grade("grade_ondas.json"), reserva)], pasta, agora)
     ar, _ = fontes.com_memoria("vento", rodada.ventos(vento), pasta, agora)
     try:  # é só pro desenho do mapa: se faltar, a previsão sai igual
         largo, _ = fontes.com_memoria("largo", rodada.mapas([tuple(p) for p in le("largo.json")], mar), pasta, agora)
@@ -260,6 +258,12 @@ def principal(agora: datetime | None = None) -> dict:
         largo = None
     p = monta(agora, mar, ar, largo)
     confere(p)
+    if not mar.get("velho"):
+        try:
+            alternativas = rodada.alternativas(onda, reserva, mar)
+            cruzar.compara(p, mar, alternativas, le("alcance.json"), le("praias.json"))
+        except (fontes.FonteFora, ValueError, TypeError, KeyError, IndexError, ArithmeticError) as e:
+            print(f"::warning::Comparação de modelos indisponível: {e}")
     cameras(p)
     saida = RAIZ / "site/dados/previsao.json"
     saida.parent.mkdir(parents=True, exist_ok=True)

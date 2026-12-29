@@ -41,6 +41,7 @@ class Rodada:
         self.horas = [(inicio + timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M") for i in range((dias+1)*24)]
         self.direto = None
         self.tentou_noaa = False
+        self.consultados = {}
 
     def _noaa(self):
         if not self.tentou_noaa:
@@ -49,6 +50,34 @@ class Rodada:
         if not self.direto:
             raise f.FonteFora("NOMADS já falhou nesta rodada")
         return self.direto
+
+    def _grade(self, modelo, locais):
+        cache = self.consultados.setdefault(modelo, {})
+        faltam = locais.difference(cache)
+        if faltam:
+            cache.update(dict.fromkeys(faltam))
+            dados = _consulta(modelo, lambda: _reservas(modelo, faltam, self.horas))
+            cache.update({q: h for q, h in dados.items() if isinstance(h, dict)
+                          and f._mar_valido(h, self.horas, self.dias)})
+        return {q: h for q, h in cache.items() if h}
+
+    def alternativas(self, pontos, reserva, mar):
+        """Duas buscas em lote. Nenhuma delas condiciona a publicação da previsão principal."""
+        if mar.get("velho") or mar["horas"] != self.horas or self.tentou_noaa:
+            return {}
+        saida = {}
+        for modelo in (f.GFS, f.GWAM):
+            try:
+                locais = {q for p in pontos for q in reserva[p]}
+                dados = self._grade(modelo, locais)
+                serie = []
+                for p in pontos:
+                    q = next((q for q in reserva[p] if q in dados), None)
+                    serie.append(f.ponto_mar(q, dados[q], reserva[p][q], modelo) if q else None)
+                saida[modelo] = serie
+            except f.FonteFora as e:
+                print(f"  comparação: {modelo} indisponível: {e}")
+        return saida
 
     def ondas(self, pontos, grade, reserva):
         """MFWAM primeiro. Cada rodada de reserva consulta só os pontos que ainda faltam."""
@@ -68,10 +97,9 @@ class Rodada:
             try:
                 if modelo == f.NOAA:
                     dados = self._noaa().ondas(locais, self.horas)
+                    bons = {q: h for q, h in dados.items() if f._mar_valido(h, self.horas, self.dias)}
                 else:
-                    dados = _consulta(modelo, lambda: _reservas(modelo, locais, self.horas))
-                bons = {q: h for q, h in dados.items() if isinstance(h, dict)
-                        and f._mar_valido(h, self.horas, self.dias)}
+                    bons = self._grade(modelo, locais)
                 cobertos = 0
                 for i in faltam:
                     opcoes = reserva[pontos[i]]

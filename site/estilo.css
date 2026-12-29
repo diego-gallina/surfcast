@@ -187,6 +187,13 @@ figcaption { margin-top: 10px; font-size: 14px; color: var(--tinta2); max-width:
 .parcela small { grid-column: 1 / -1; font-size: 14px; color: var(--tinta2) }
 .medida { grid-column: 1 / -1; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--mare) 20%, transparent); overflow: hidden }
 .medida i { display: block; height: 100%; border-radius: 5px; background: var(--mare) }
+#cruzamento { margin: 0 0 10px; padding: 0 14px; background: color-mix(in srgb, var(--mare) 8%, transparent); border-radius: 15px; font-size: 15px }
+#cruzamento summary { color: var(--tinta) }
+#cruzamento > div { display: grid; gap: 9px; padding: 2px 0 14px; font-variant-numeric: tabular-nums }
+#cruzamento p, .placar-modelos p { font-size: 14px; color: var(--tinta2) }
+.linha-modelo, .placar-modelos > div { display: grid; grid-template-columns: 6em 1fr auto; gap: 8px; align-items: center }
+.linha-modelo .medida { grid-column: auto }
+.placar-modelos { display: grid; gap: 8px; margin: 16px 0; padding: 14px 0; border-block: 1px solid var(--linha); font-size: 14px; font-variant-numeric: tabular-nums }
 .aviso { font-size: 15px; padding-top: 2px }
 .trem { display: grid; grid-template-columns: 34px 1fr; gap: 0 10px; margin-bottom: 16px; font-size: 15px }
 .trem svg { width: 30px; height: 30px; grid-row: 1 / 3; color: var(--swell) }

@@ -3,6 +3,7 @@
 import { avisos } from './avisos.js?v=mar11';
 import { criaLocal } from './aviso-local.js?v=mar11';
 import { balanco, retrospectiva } from './diario.js?v=mar11';
+import { placarModelos } from './modelos.js?v=mar14';
 import { $, botao, classe, el, guarda, icone, lembra, n1, poe, rotulo, rumo, tamanho } from './pecas.js';
 
 const TAMANHOS = ['Lisa', 'Canela', 'Joelho', 'Cintura', 'Peito', 'Ombro', 'Cabeça', 'Acima da cabeça'];
@@ -160,13 +161,15 @@ export function ligaConta({ praias, uf, agora, previsto, previsao, repo, aoMudar
   let placar = null;
   function mostra() {
     const p = placar?.[praia];
-    const metodo = () => abre('Bateu com a série?',
-      el('p', {}, balanco(nome(praia), p)),
+    const metodo = () => abre('Placar dos modelos',
+      el('h3', {}, nome(praia)),
+      placarModelos(p?.modelos),
+      p?.n >= 10 ? el('p', {}, balanco(nome(praia), p)) : null,
       p?.n >= 10 ? el('p', {}, `Acima do previsto · ${p.acima} de ${p.n}. Abaixo · ${p.abaixo} de ${p.n}.`) : null,
       el('p', {}, 'A gente compara a faixa de tamanho que a turma viu com a previsão salva na véspera pra mesma praia e hora.'),
       el('p', {}, 'Vale um relato público por pessoa, pico e dia. É a percepção da turma, sem medição por boia.'));
     poe($('acerto'), ...(!praia || !servidor ? [] : !placar ? ['Sem conferência por enquanto.'] :
-      [balanco(nome(praia), p)+' ', botao({ class:'tirar' }, metodo, 'Como a gente confere')]));
+      [balanco(nome(praia), p)+' ', botao({ class:'tirar' }, metodo, 'Placar dos modelos')]));
     const l = relatos.filter(r => praia && uf(r.praia) === uf(praia)).sort((a, b) => (b.praia === praia) - (a.praia === praia) || b.id - a.id).slice(0, 12);
     $('ajuda-comunidade').textContent = servidor ? `Quem caiu ${uf(praia) === 'SP' ? 'na Baixada' : 'no ES'} conta como tá. Bateu com a previsão?` : 'Caiu no mar? Conte como tava. É o que mais ajuda a acertar a previsão da sua praia.';
     const acao = f => async function faz() { if (!eu) return entra(faz); try { await f(); await atualiza(); } catch (e) { abre('Opa'); falha(e); } };
