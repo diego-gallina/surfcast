@@ -47,10 +47,11 @@ def test_mix_es_fisica_nota_janela_e_placar_sem_mudar_sp(monkeypatch):
     monkeypatch.setattr(fontes, "busca", busca)
     p = gerar.com_mistura(AGORA, bruto, v, None, onda, reserva)
     assert p["estados"]["SP"] == original["estados"]["SP"]
-    assert p["ondas"]["mix_es"]["praias"] == 28
-    assert p["ondas"]["mix_es"]["horas"] == 28 * 97
+    n_es = sum(x["regiao"] != "baixada" for x in PRAIAS)
+    assert p["ondas"]["mix_es"]["praias"] == n_es
+    assert p["ondas"]["mix_es"]["horas"] == n_es * 97
     assert "rodada" not in p["ondas"]
-    assert len(resumo_historico(p)["mix_es"]) == 28
+    assert len(resumo_historico(p)["mix_es"]) == n_es
     espera = monta(AGORA, mar(h=1.2), v)  # (0,5*2 + 0,3*3 + 0,2*2,5)/2
     for x, antes, corrigida in zip(p["praias"], original["praias"], espera["praias"]):
         if x["regiao"] == "baixada":
@@ -214,3 +215,16 @@ def test_media_dos_modelos_de_vento(monkeypatch):
     monkeypatch.setattr(fontes, "busca", lambda *a, **k: {"hourly": h})
     p = fontes.vento_openmeteo([(-20, -40)], 3)["pontos"][0]
     assert p["kmh"][0] == 25 and (p["dir"][0] < 5 or p["dir"][0] > 355)  # não pode dar 180
+
+
+def test_alem_tem_previsao_propria_sem_copiar_ubu():
+    p = monta(AGORA, mar(d=100.), ar())
+    por_id = {x["id"]: x for x in p["praias"]}
+    a, u = por_id["alem"], por_id["ubu"]
+    assert a["regiao"] == u["regiao"] == "guarapari"
+    assert a["mare_de"] == u["mare_de"] == "ubu"
+    assert a["lat"] != u["lat"] and a["lon"] != u["lon"]
+    assert a["hb"] != u["hb"]
+    alc = le("alcance.json")["praias"]
+    assert alc["alem"]["olha"] != alc["ubu"]["olha"]
+    assert alc["alem"]["tabela"] != alc["ubu"]["tabela"]

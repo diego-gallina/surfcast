@@ -1,6 +1,6 @@
 # Dá Pra Cair
 
-Previsão de surf praia a praia em **37 praias**: o litoral do Espírito Santo de Itaúnas a Presidente Kennedy, e a Baixada Santista. Responde o que todo mundo pergunta antes de sair de casa: dá pra cair? Onde, a que horas e por quê.
+Previsão de surf praia a praia em **38 praias**: o litoral do Espírito Santo de Itaúnas a Presidente Kennedy, e a Baixada Santista. Responde o que todo mundo pergunta antes de sair de casa: dá pra cair? Onde, a que horas e por quê.
 
 - **No ar:** https://surf.dgo.fi/
 - **Boletim:** `python ferramentas/boletim.py` lê o dia de Brasília e imprime até cinco linhas. O envio no WhatsApp é manual.

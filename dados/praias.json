@@ -372,6 +372,25 @@
    ]
   },
   {
+   "id": "alem",
+   "nome": "Praia do Além",
+   "artigo": "a",
+   "cidade": "Anchieta",
+   "regiao": "guarapari",
+   "mare_de": "ubu",
+   "centro": [
+    -20.7903,
+    -40.5779
+   ],
+   "trecho_m": 600,
+   "sobre": "Trecho aberto perto do acesso norte, virado pra sudeste. Recebe ondulação de leste e sudeste com menos abrigo que a enseada de Ubu.",
+   "certeza": "Bancos de areia e pedras não aparecem em detalhe no modelo. A onda que quebra no pico ainda precisa ser conferida com relatos.",
+   "ponto_modelo": [
+    -20.7917,
+    -40.5417
+   ]
+  },
+  {
    "id": "ubu",
    "nome": "Ubu",
    "artigo": "",
